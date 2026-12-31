@@ -1,34 +1,18 @@
-const CACHE_NAME = "marzan-pdf-editor-v1";
+const CACHE_NAME = "marzan-pdf-editor-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./icon-192.png",
-  "./icon-512.png"
-];
-
-const CDN_ASSETS = [
-  "https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js",
-  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
-  "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"
+  "./icon-512.png",
+  "./pdf-lib.min.js",
+  "./pdf.min.js",
+  "./pdf.worker.min.js"
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      await cache.addAll(CORE_ASSETS);
-      // Cache CDN scripts individually so offline mode works seamlessly
-      await Promise.allSettled(
-        CDN_ASSETS.map(async (url) => {
-          try {
-            const resp = await fetch(url, { mode: "cors" });
-            if (resp && resp.ok) {
-              await cache.put(url, resp);
-            }
-          } catch (e) {}
-        })
-      );
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(CORE_ASSETS))
   );
   self.skipWaiting();
 });

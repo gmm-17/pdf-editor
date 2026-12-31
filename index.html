@@ -14,9 +14,9 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <!-- PDF-Lib for editing PDFs locally in browser -->
-  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="./pdf-lib.min.js"></script>
   <!-- PDF.js for live preview & auto white margin detection -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="./pdf.min.js"></script>
   <style>
     :root {
       --bg: #0f172a;
@@ -1082,7 +1082,7 @@
   <script>
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        "./pdf.worker.min.js";
     }
 
     const state = {
