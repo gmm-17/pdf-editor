@@ -1,0 +1,2239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PDF Editor — by Marzan • KUET IEM 2K23-52</title>
+  <meta name="theme-color" content="#1e293b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PDF Editor by Marzan" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <!-- PDF-Lib for editing PDFs locally in browser -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <!-- PDF.js for live preview & auto white margin detection -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --success: #10b981;
+      --danger: #ef4444;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.45;
+      padding-bottom: 36px;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 11px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    header h1 {
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      line-height: 1.15;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+
+    .badge {
+      font-size: 0.68rem;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+      line-height: 1.3;
+    }
+
+    .author-badge {
+      font-size: 0.74rem;
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #ffffff;
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+    }
+
+    @media (max-width: 375px) {
+      header {
+        padding: 10px 10px;
+        gap: 6px;
+      }
+      header h1 {
+        font-size: 0.96rem;
+      }
+      .badge {
+        font-size: 0.63rem;
+        padding: 2px 6px;
+      }
+      .author-badge {
+        font-size: 0.66rem;
+        padding: 4px 8px;
+      }
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    @media (min-width: 880px) {
+      .container {
+        grid-template-columns: minmax(0, 410px) minmax(0, 1fr);
+        align-items: start;
+      }
+      .preview-panel {
+        position: sticky;
+        top: 68px;
+      }
+    }
+
+    .controls-col, .preview-panel {
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+    }
+
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Upload Zone */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 16px 12px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      background: rgba(15, 23, 42, 0.45);
+      display: block;
+      width: 100%;
+    }
+
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.1);
+    }
+
+    .upload-zone input {
+      display: none;
+    }
+
+    .upload-icon {
+      font-size: 1.5rem;
+      margin-bottom: 4px;
+    }
+
+    .upload-text {
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .upload-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .file-info {
+      margin-top: 10px;
+      padding: 8px 11px;
+      background: var(--surface-2);
+      border-radius: 8px;
+      font-size: 0.8rem;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+      max-width: 100%;
+    }
+
+    .file-info.show {
+      display: flex;
+    }
+
+    .file-name {
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    #pageCountBadge {
+      flex-shrink: 0;
+    }
+
+    /* Main Mode Tabs */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+
+    .mode-tab {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 9px 6px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mode-tab.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .tab-pane {
+      display: none;
+      min-width: 0;
+    }
+
+    .tab-pane.active {
+      display: block;
+    }
+
+    /* Form Controls */
+    .control-group {
+      margin-bottom: 12px;
+      min-width: 0;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    label.field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+      gap: 6px;
+    }
+
+    .val-tag {
+      color: #60a5fa;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.78rem;
+      flex-shrink: 0;
+    }
+
+    input[type="text"], select {
+      width: 100%;
+      max-width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 16px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 10px;
+    }
+
+    .row-2 > div {
+      min-width: 0;
+    }
+
+    .segmented {
+      display: grid;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+      width: 100%;
+    }
+
+    .segmented button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 7px 4px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .segmented button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .style-toggles {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .toggle-btn {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .toggle-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .color-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .color-swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .color-swatch.active {
+      border-color: #fff;
+      transform: scale(1.12);
+    }
+
+    input[type="color"] {
+      width: 32px;
+      height: 28px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      cursor: pointer;
+      padding: 2px;
+    }
+
+    .switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      cursor: pointer;
+      gap: 10px;
+    }
+
+    .switch-row > div {
+      min-width: 0;
+    }
+
+    .switch-row span {
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .switch-row small {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    .switch-row input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* Buttons */
+    .btn-sm {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-sm:hover {
+      border-color: var(--accent);
+    }
+
+    .btn-sm.active {
+      background: rgba(59, 130, 246, 0.22);
+      border-color: var(--accent);
+      color: #93c5fd;
+    }
+
+    .btn-sm.danger {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .btn-sm.danger:hover {
+      background: rgba(239, 68, 68, 0.18);
+    }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-success {
+      background: var(--success);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: #059669;
+    }
+
+    /* Presets */
+    .preset-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .preset-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      max-width: 100%;
+    }
+
+    .preset-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      color: #93c5fd;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .preset-chip span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    .preset-del {
+      background: none;
+      border: none;
+      color: #f87171;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* Free Text Layers List */
+    .layer-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 170px;
+      overflow-y: auto;
+      margin-top: 8px;
+      margin-bottom: 12px;
+    }
+
+    .layer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: border-color 0.15s;
+      min-width: 0;
+    }
+
+    .layer-item.selected {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.12);
+    }
+
+    .layer-meta {
+      min-width: 0;
+      overflow: hidden;
+      flex: 1;
+    }
+
+    .layer-text {
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .layer-sub {
+      font-size: 0.71rem;
+      color: var(--muted);
+    }
+
+    .scope-pill {
+      font-size: 0.68rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .scope-pill.all {
+      background: rgba(16, 185, 129, 0.18);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+
+    .scope-pill.single {
+      background: rgba(245, 158, 11, 0.18);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .hint-box {
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      color: #bfdbfe;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.76rem;
+      margin-bottom: 10px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 12px 0;
+    }
+
+    /* Preview Panel */
+    .preview-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .page-nav {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .page-nav button {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .page-nav button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .page-indicator {
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-width: 64px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .canvas-wrap {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      min-height: 300px;
+      width: 100%;
+      max-width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .preview-stage {
+      position: relative;
+      display: inline-block;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      background: #fff;
+      line-height: 0;
+      max-width: 100%;
+      user-select: none;
+    }
+
+    #pdfCanvas {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    #overlayCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: default;
+      touch-action: pan-y;
+    }
+
+    #overlayCanvas.placing {
+      cursor: crosshair;
+    }
+
+    #overlayCanvas.dragging {
+      cursor: grabbing;
+      touch-action: none;
+    }
+
+    .empty-preview {
+      text-align: center;
+      color: var(--muted);
+      padding: 36px 16px;
+      font-size: 0.88rem;
+    }
+
+    .margin-status {
+      margin-top: 8px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      word-break: break-word;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 9px 15px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      transition: transform 0.25s ease;
+      z-index: 60;
+      max-width: calc(100vw - 32px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <h1>PDF EDITOR</h1>
+      <span class="badge">100% Private • Local</span>
+    </div>
+    <span class="author-badge">by Marzan • KUET IEM 2K23-52</span>
+  </header>
+
+  <main class="container">
+    <!-- Left Controls Column -->
+    <section class="controls-col" style="display:flex; flex-direction:column; gap:12px;">
+      <!-- 1. File Upload -->
+      <div class="card">
+        <div class="card-title">1. Select PDF File</div>
+        <label class="upload-zone" id="dropZone">
+          <input type="file" id="pdfInput" accept="application/pdf,.pdf" />
+          <div class="upload-icon">📄</div>
+          <div class="upload-text">Tap to choose PDF or Drag &amp; Drop</div>
+          <div class="upload-sub">Processed directly on your device — never uploaded</div>
+        </label>
+        <div class="file-info" id="fileInfo">
+          <span class="file-name" id="fileName">No file</span>
+          <span class="val-tag" id="pageCountBadge">0 pages</span>
+        </div>
+      </div>
+
+      <!-- 2. Editor Tabs -->
+      <div class="card">
+        <div class="mode-tabs">
+          <button type="button" class="mode-tab active" data-tab="headerTab">Margin Header</button>
+          <button type="button" class="mode-tab" data-tab="freeTab">Free Text / Watermark</button>
+        </div>
+
+        <!-- TAB 1: MARGIN HEADER -->
+        <div class="tab-pane active" id="headerTab">
+          <div class="control-group">
+            <label class="switch-row">
+              <div>
+                <span>Enable Margin Header / Footer</span>
+                <small>Turn off if you only want Free Text boxes</small>
+              </div>
+              <input type="checkbox" id="headerEnabled" checked />
+            </label>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label" for="headerText">Header Text (Every Page)</label>
+            <input type="text" id="headerText" value="IPE 2200 Marzan 2311052 KUET IEM 2K23 2-2" placeholder="Enter header or footer text..." />
+            <div class="preset-bar">
+              <button type="button" class="btn-sm" id="savePresetBtn">+ Save Preset</button>
+              <button type="button" class="btn-sm" id="clearTextBtn">Clear</button>
+            </div>
+            <div class="preset-list" id="presetList"></div>
+          </div>
+
+          <div class="control-group row-2">
+            <div>
+              <label class="field-label" for="fontFamily">Font</label>
+              <select id="fontFamily">
+                <option value="Times" selected>Times New Roman</option>
+                <option value="Helvetica">Helvetica / Arial</option>
+                <option value="Courier">Courier</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label">Style</label>
+              <div class="style-toggles">
+                <button type="button" class="toggle-btn active" id="boldBtn">B</button>
+                <button type="button" class="toggle-btn" id="italicBtn" style="font-style:italic;">I</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-group row-2">
+            <div>
+              <label class="field-label" for="fontSize">Size <span class="val-tag" id="fontSizeVal">14 pt</span></label>
+              <input type="range" id="fontSize" min="8" max="28" step="0.5" value="14" />
+            </div>
+            <div>
+              <label class="field-label" for="headerOpacity">Opacity <span class="val-tag" id="headerOpacityVal">100%</span></label>
+              <input type="range" id="headerOpacity" min="5" max="100" step="5" value="100" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label">Color <span class="val-tag" id="colorHex">#000000</span></label>
+            <div class="color-row" id="headerColorRow">
+              <button type="button" class="color-swatch active" data-color="#000000" style="background:#000000;"></button>
+              <button type="button" class="color-swatch" data-color="#334155" style="background:#334155;"></button>
+              <button type="button" class="color-swatch" data-color="#1e3a8a" style="background:#1e3a8a;"></button>
+              <button type="button" class="color-swatch" data-color="#991b1b" style="background:#991b1b;"></button>
+              <button type="button" class="color-swatch" data-color="#065f46" style="background:#065f46;"></button>
+              <input type="color" id="colorPicker" value="#000000" />
+            </div>
+          </div>
+
+          <div class="control-group row-2">
+            <div>
+              <label class="field-label">Margin</label>
+              <div class="segmented" id="vPosGroup">
+                <button type="button" class="active" data-val="top">Top</button>
+                <button type="button" data-val="bottom">Bottom</button>
+              </div>
+            </div>
+            <div>
+              <label class="field-label">Align</label>
+              <div class="segmented" id="hAlignGroup">
+                <button type="button" data-val="left">Left</button>
+                <button type="button" class="active" data-val="center">Center</button>
+                <button type="button" data-val="right">Right</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="switch-row">
+              <div>
+                <span>Auto White Margin Detection</span>
+                <small>Centers text inside each page's white margin</small>
+              </div>
+              <input type="checkbox" id="autoMargin" checked />
+            </label>
+          </div>
+
+          <div class="control-group row-2">
+            <div>
+              <label class="field-label" for="vOffset">Up / Down <span class="val-tag" id="vOffsetVal">0 pt</span></label>
+              <input type="range" id="vOffset" min="-40" max="40" step="1" value="0" />
+            </div>
+            <div>
+              <label class="field-label" for="sidePadding">Edge Pad <span class="val-tag" id="sidePaddingVal">24 pt</span></label>
+              <input type="range" id="sidePadding" min="10" max="80" step="2" value="24" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: FREE TEXT / WATERMARK -->
+        <div class="tab-pane" id="freeTab">
+          <div class="hint-box">
+            💡 <b>Tip:</b> Click <b>+ Add Text</b> or toggle <b>Tap to Place</b>, then <b>drag</b> any text directly on the PDF preview to move it anywhere!
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn-sm" id="addFreeTextBtn" style="flex:1; background:var(--accent); border-color:var(--accent); color:#fff;">+ Add Text Here</button>
+            <button type="button" class="btn-sm" id="tapPlaceBtn" style="flex:1;">🎯 Tap Preview to Place</button>
+          </div>
+
+          <!-- Layers List -->
+          <div class="layer-list" id="layerList"></div>
+
+          <!-- Selected Layer Inspector -->
+          <div id="layerInspector" style="display:none;">
+            <div class="divider"></div>
+            <div class="card-title" style="margin-bottom:8px;">
+              <span>Edit Selected Text</span>
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn-sm" id="dupLayerBtn" title="Duplicate">Copy</button>
+                <button type="button" class="btn-sm danger" id="delLayerBtn" title="Delete">Delete</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="field-label" for="freeTextInput">Text Content</label>
+              <input type="text" id="freeTextInput" placeholder="Type anything..." />
+            </div>
+
+            <div class="control-group">
+              <label class="field-label">Apply To (Scope)</label>
+              <div class="segmented" id="freeScopeGroup">
+                <button type="button" data-val="single" id="scopeSingleBtn">Only This Page</button>
+                <button type="button" data-val="all" id="scopeAllBtn">All Pages (Same Spot)</button>
+              </div>
+            </div>
+
+            <div class="control-group row-2">
+              <div>
+                <label class="field-label" for="freeFontFamily">Font</label>
+                <select id="freeFontFamily">
+                  <option value="Times">Times New Roman</option>
+                  <option value="Helvetica">Helvetica / Arial</option>
+                  <option value="Courier">Courier</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-label">Style</label>
+                <div class="style-toggles">
+                  <button type="button" class="toggle-btn" id="freeBoldBtn">B</button>
+                  <button type="button" class="toggle-btn" id="freeItalicBtn" style="font-style:italic;">I</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="control-group row-2">
+              <div>
+                <label class="field-label" for="freeFontSize">Size <span class="val-tag" id="freeFontSizeVal">18 pt</span></label>
+                <input type="range" id="freeFontSize" min="8" max="72" step="1" value="18" />
+              </div>
+              <div>
+                <label class="field-label" for="freeOpacity">Opacity <span class="val-tag" id="freeOpacityVal">100%</span></label>
+                <input type="range" id="freeOpacity" min="5" max="100" step="5" value="100" />
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="field-label" for="freeRotation">Rotation (Watermark Angle) <span class="val-tag" id="freeRotationVal">0°</span></label>
+              <input type="range" id="freeRotation" min="-90" max="90" step="5" value="0" />
+            </div>
+
+            <div class="control-group">
+              <label class="field-label">Color <span class="val-tag" id="freeColorHex">#000000</span></label>
+              <div class="color-row" id="freeColorRow">
+                <button type="button" class="color-swatch" data-color="#000000" style="background:#000000;"></button>
+                <button type="button" class="color-swatch" data-color="#64748b" style="background:#64748b;"></button>
+                <button type="button" class="color-swatch" data-color="#1d4ed8" style="background:#1d4ed8;"></button>
+                <button type="button" class="color-swatch" data-color="#dc2626" style="background:#dc2626;"></button>
+                <button type="button" class="color-swatch" data-color="#059669" style="background:#059669;"></button>
+                <input type="color" id="freeColorPicker" value="#000000" />
+              </div>
+            </div>
+
+            <div class="control-group row-2">
+              <div>
+                <label class="field-label" for="freeXSlider">Position X <span class="val-tag" id="freeXVal">50%</span></label>
+                <input type="range" id="freeXSlider" min="2" max="98" step="0.5" value="50" />
+              </div>
+              <div>
+                <label class="field-label" for="freeYSlider">Position Y <span class="val-tag" id="freeYVal">50%</span></label>
+                <input type="range" id="freeYSlider" min="2" max="98" step="0.5" value="50" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <button type="button" class="btn-primary btn-success" id="downloadBtn" disabled>
+          ⬇ Download Edited PDF
+        </button>
+      </div>
+    </section>
+
+    <!-- Right Live Preview Panel -->
+    <section class="card preview-panel">
+      <div class="preview-header">
+        <div class="card-title" style="margin:0;">Live Preview (Drag text to move)</div>
+        <div class="page-nav">
+          <button type="button" id="prevPage" disabled>◀ Prev</button>
+          <span class="page-indicator" id="pageIndicator">— / —</span>
+          <button type="button" id="nextPage" disabled>Next ▶</button>
+        </div>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <div class="empty-preview" id="emptyPreview">
+          Upload a PDF file to see the live preview here.<br />
+          Add margin headers, free text boxes on any page, or semi-transparent watermarks.
+        </div>
+        <div class="preview-stage" id="previewStage" style="display:none;">
+          <canvas id="pdfCanvas"></canvas>
+          <canvas id="overlayCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="margin-status">
+        <span id="pageDimInfo">Page size: —</span>
+        <span id="detectedMarginInfo">Detected margin: —</span>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const state = {
+      pdfBytes: null,
+      pdfJsDoc: null,
+      fileName: "",
+      totalPages: 0,
+      currentPage: 1,
+      marginsCache: {},
+      renderScale: 1,
+
+      // Margin header settings
+      headerEnabled: true,
+      text: "IPE 2200 Marzan 2311052 KUET IEM 2K23 2-2",
+      fontFamily: "Times",
+      bold: true,
+      italic: false,
+      fontSize: 14,
+      headerOpacity: 100,
+      color: "#000000",
+      vPos: "top",
+      hAlign: "center",
+      autoMargin: true,
+      vOffset: 0,
+      sidePadding: 24,
+
+      // Free text items
+      freeItems: [],
+      selectedId: null,
+      tapToPlace: false,
+      draggingId: null,
+      dragOffsetX: 0,
+      dragOffsetY: 0,
+      nextId: 1
+    };
+
+    // DOM refs
+    const pdfInput = document.getElementById("pdfInput");
+    const dropZone = document.getElementById("dropZone");
+    const fileInfo = document.getElementById("fileInfo");
+    const fileNameEl = document.getElementById("fileName");
+    const pageCountBadge = document.getElementById("pageCountBadge");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const prevPageBtn = document.getElementById("prevPage");
+    const nextPageBtn = document.getElementById("nextPage");
+    const pageIndicator = document.getElementById("pageIndicator");
+    const emptyPreview = document.getElementById("emptyPreview");
+    const previewStage = document.getElementById("previewStage");
+    const pdfCanvas = document.getElementById("pdfCanvas");
+    const overlayCanvas = document.getElementById("overlayCanvas");
+    const pageDimInfo = document.getElementById("pageDimInfo");
+    const detectedMarginInfo = document.getElementById("detectedMarginInfo");
+    const toastEl = document.getElementById("toast");
+
+    // Header DOM refs
+    const headerEnabledCheckbox = document.getElementById("headerEnabled");
+    const headerTextInput = document.getElementById("headerText");
+    const fontFamilySelect = document.getElementById("fontFamily");
+    const boldBtn = document.getElementById("boldBtn");
+    const italicBtn = document.getElementById("italicBtn");
+    const fontSizeSlider = document.getElementById("fontSize");
+    const fontSizeVal = document.getElementById("fontSizeVal");
+    const headerOpacitySlider = document.getElementById("headerOpacity");
+    const headerOpacityVal = document.getElementById("headerOpacityVal");
+    const colorPicker = document.getElementById("colorPicker");
+    const colorHex = document.getElementById("colorHex");
+    const autoMarginCheckbox = document.getElementById("autoMargin");
+    const vOffsetSlider = document.getElementById("vOffset");
+    const vOffsetVal = document.getElementById("vOffsetVal");
+    const sidePaddingSlider = document.getElementById("sidePadding");
+    const sidePaddingVal = document.getElementById("sidePaddingVal");
+    const presetList = document.getElementById("presetList");
+
+    // Free text DOM refs
+    const addFreeTextBtn = document.getElementById("addFreeTextBtn");
+    const tapPlaceBtn = document.getElementById("tapPlaceBtn");
+    const layerList = document.getElementById("layerList");
+    const layerInspector = document.getElementById("layerInspector");
+    const freeTextInput = document.getElementById("freeTextInput");
+    const scopeSingleBtn = document.getElementById("scopeSingleBtn");
+    const scopeAllBtn = document.getElementById("scopeAllBtn");
+    const freeFontFamily = document.getElementById("freeFontFamily");
+    const freeBoldBtn = document.getElementById("freeBoldBtn");
+    const freeItalicBtn = document.getElementById("freeItalicBtn");
+    const freeFontSize = document.getElementById("freeFontSize");
+    const freeFontSizeVal = document.getElementById("freeFontSizeVal");
+    const freeOpacity = document.getElementById("freeOpacity");
+    const freeOpacityVal = document.getElementById("freeOpacityVal");
+    const freeRotation = document.getElementById("freeRotation");
+    const freeRotationVal = document.getElementById("freeRotationVal");
+    const freeColorPicker = document.getElementById("freeColorPicker");
+    const freeColorHex = document.getElementById("freeColorHex");
+    const freeXSlider = document.getElementById("freeXSlider");
+    const freeXVal = document.getElementById("freeXVal");
+    const freeYSlider = document.getElementById("freeYSlider");
+    const freeYVal = document.getElementById("freeYVal");
+    const dupLayerBtn = document.getElementById("dupLayerBtn");
+    const delLayerBtn = document.getElementById("delLayerBtn");
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2500);
+    }
+
+    // Tabs switching
+    document.querySelectorAll(".mode-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".mode-tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById(tab.dataset.tab).classList.add("active");
+        if (tab.dataset.tab !== "freeTab") {
+          setTapToPlace(false);
+        }
+        drawOverlay();
+      });
+    });
+
+    function switchToFreeTab() {
+      document.querySelectorAll(".mode-tab").forEach((t) => {
+        t.classList.toggle("active", t.dataset.tab === "freeTab");
+      });
+      document.querySelectorAll(".tab-pane").forEach((p) => {
+        p.classList.toggle("active", p.id === "freeTab");
+      });
+    }
+
+    // Presets
+    const PRESET_KEY = "pdf_margin_header_presets_v1";
+    function loadPresets() {
+      try {
+        const raw = localStorage.getItem(PRESET_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+    function savePresets(list) {
+      try { localStorage.setItem(PRESET_KEY, JSON.stringify(list)); } catch {}
+    }
+    function renderPresets() {
+      const presets = loadPresets();
+      presetList.innerHTML = "";
+      presets.forEach((txt, idx) => {
+        const chip = document.createElement("div");
+        chip.className = "preset-chip";
+        const span = document.createElement("span");
+        span.textContent = txt;
+        span.title = txt;
+        span.onclick = () => {
+          headerTextInput.value = txt;
+          state.text = txt;
+          drawOverlay();
+          showToast("Preset applied");
+        };
+        const del = document.createElement("button");
+        del.className = "preset-del";
+        del.textContent = "×";
+        del.onclick = (e) => {
+          e.stopPropagation();
+          savePresets(loadPresets().filter((_, i) => i !== idx));
+          renderPresets();
+        };
+        chip.appendChild(span);
+        chip.appendChild(del);
+        presetList.appendChild(chip);
+      });
+    }
+    document.getElementById("savePresetBtn").addEventListener("click", () => {
+      const txt = headerTextInput.value.trim();
+      if (!txt) return showToast("Enter text first");
+      const presets = loadPresets();
+      if (!presets.includes(txt)) {
+        presets.unshift(txt);
+        savePresets(presets.slice(0, 10));
+        renderPresets();
+        showToast("Preset saved");
+      } else {
+        showToast("Already saved");
+      }
+    });
+    document.getElementById("clearTextBtn").addEventListener("click", () => {
+      headerTextInput.value = "";
+      state.text = "";
+      drawOverlay();
+    });
+    renderPresets();
+
+    // File handling
+    async function handleFile(file) {
+      if (!file || !file.name.toLowerCase().endsWith(".pdf")) {
+        showToast("Please select a valid PDF file");
+        return;
+      }
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        state.pdfBytes = new Uint8Array(arrayBuffer);
+        state.fileName = file.name;
+        state.marginsCache = {};
+
+        const loadingTask = pdfjsLib.getDocument({ data: state.pdfBytes.slice() });
+        state.pdfJsDoc = await loadingTask.promise;
+        state.totalPages = state.pdfJsDoc.numPages;
+        state.currentPage = 1;
+
+        fileNameEl.textContent = file.name;
+        pageCountBadge.textContent = `${state.totalPages} page${state.totalPages > 1 ? "s" : ""}`;
+        fileInfo.classList.add("show");
+        downloadBtn.disabled = false;
+        emptyPreview.style.display = "none";
+        previewStage.style.display = "inline-block";
+
+        await renderCurrentPage();
+        renderLayerList();
+        showToast("PDF loaded!");
+      } catch (err) {
+        console.error(err);
+        showToast("Failed to read PDF file");
+      }
+    }
+
+    pdfInput.addEventListener("change", (e) => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+    });
+    dropZone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropZone.classList.add("dragover");
+    });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+
+    // Margin detection
+    async function detectPageMargins(pageNum) {
+      if (state.marginsCache[pageNum]) return state.marginsCache[pageNum];
+
+      const page = await state.pdfJsDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: 1.0 });
+      const w = Math.round(viewport.width);
+      const h = Math.round(viewport.height);
+
+      const offCanvas = document.createElement("canvas");
+      offCanvas.width = w;
+      offCanvas.height = h;
+      const ctx = offCanvas.getContext("2d", { willReadFrequently: true });
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      const imgData = ctx.getImageData(0, 0, w, h).data;
+      const thresholdPx = Math.max(3, Math.floor(w * 0.005));
+
+      function rowIsContent(y) {
+        let darkCount = 0;
+        const rowStart = y * w * 4;
+        for (let x = 0; x < w; x++) {
+          const i = rowStart + x * 4;
+          const lum = 0.299 * imgData[i] + 0.587 * imgData[i + 1] + 0.114 * imgData[i + 2];
+          if (lum < 220) {
+            darkCount++;
+            if (darkCount > thresholdPx) return true;
+          }
+        }
+        return false;
+      }
+
+      let topPx = 36;
+      for (let y = 0; y < Math.floor(h * 0.35); y++) {
+        if (rowIsContent(y)) { topPx = y; break; }
+      }
+      let bottomPx = 36;
+      for (let y = h - 1; y >= Math.floor(h * 0.65); y--) {
+        if (rowIsContent(y)) { bottomPx = h - 1 - y; break; }
+      }
+
+      const info = {
+        topPt: Math.max(18, topPx),
+        bottomPt: Math.max(18, bottomPx),
+        widthPt: viewport.width,
+        heightPt: viewport.height
+      };
+      state.marginsCache[pageNum] = info;
+      return info;
+    }
+
+    function computeHeaderBaselineY_PDF(pageInfo) {
+      const capHeight = state.fontSize * 0.68;
+      const margin = state.vPos === "top"
+        ? (state.autoMargin ? pageInfo.topPt : 36)
+        : (state.autoMargin ? pageInfo.bottomPt : 36);
+
+      if (state.vPos === "top") {
+        return pageInfo.heightPt - (margin / 2) - (capHeight / 2) - state.vOffset;
+      }
+      return (margin / 2) - (capHeight / 2) - state.vOffset;
+    }
+
+    function makeCanvasFont(family, bold, italic, fontSize, scale) {
+      const weight = bold ? "700" : "400";
+      const style = italic ? "italic" : "normal";
+      const familyMap = {
+        Times: '"Times New Roman", "Noto Serif Bengali", "SolaimanLipi", "Kalpurush", Times, Georgia, serif',
+        Helvetica: '"Noto Sans Bengali", "Hind Siliguri", "SolaimanLipi", Helvetica, Arial, sans-serif',
+        Courier: '"Courier New", "Noto Sans Bengali", Courier, monospace'
+      };
+      return `${style} ${weight} ${fontSize * scale}px ${familyMap[family]}`;
+    }
+
+    async function renderCurrentPage() {
+      if (!state.pdfJsDoc) return;
+      const pageNum = state.currentPage;
+      const page = await state.pdfJsDoc.getPage(pageNum);
+      const baseViewport = page.getViewport({ scale: 1.0 });
+
+      const wrapEl = document.getElementById("canvasWrap");
+      // Strictly clamp rendered width to container AND viewport width so mobile UI never expands
+      const maxViewportWidth = Math.max(200, document.documentElement.clientWidth - 76);
+      const containerInner = Math.max(200, wrapEl.clientWidth - 22);
+      const wrapWidth = Math.min(containerInner, maxViewportWidth);
+      const scale = Math.min(1.6, wrapWidth / baseViewport.width);
+      state.renderScale = scale;
+
+      const viewport = page.getViewport({ scale });
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const cssW = Math.floor(viewport.width);
+      const cssH = Math.floor(viewport.height);
+
+      pdfCanvas.width = Math.floor(cssW * dpr);
+      pdfCanvas.height = Math.floor(cssH * dpr);
+      pdfCanvas.style.width = `${cssW}px`;
+      pdfCanvas.style.height = `${cssH}px`;
+
+      overlayCanvas.width = pdfCanvas.width;
+      overlayCanvas.height = pdfCanvas.height;
+      overlayCanvas.style.width = `${cssW}px`;
+      overlayCanvas.style.height = `${cssH}px`;
+
+      const ctx = pdfCanvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cssW, cssH);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      const marginInfo = await detectPageMargins(pageNum);
+      pageDimInfo.textContent = `Page ${pageNum}: ${Math.round(marginInfo.widthPt)} × ${Math.round(marginInfo.heightPt)} pt (${marginInfo.widthPt > marginInfo.heightPt ? "Landscape" : "Portrait"})`;
+      detectedMarginInfo.textContent = `White margin — Top: ${Math.round(marginInfo.topPt)} pt | Bottom: ${Math.round(marginInfo.bottomPt)} pt`;
+
+      pageIndicator.textContent = `${pageNum} / ${state.totalPages}`;
+      prevPageBtn.disabled = pageNum <= 1;
+      nextPageBtn.disabled = pageNum >= state.totalPages;
+
+      updateInspector();
+      drawOverlay();
+    }
+
+    function getVisibleFreeItems(pageNum) {
+      return state.freeItems.filter((item) => item.scope === "all" || item.page === pageNum);
+    }
+
+    function drawOverlay() {
+      if (!state.pdfJsDoc) return;
+      const pageInfo = state.marginsCache[state.currentPage];
+      if (!pageInfo) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const scale = state.renderScale;
+      const ctx = overlayCanvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+      // 1. Draw Margin Header
+      if (state.headerEnabled && state.text) {
+        const yPdf = computeHeaderBaselineY_PDF(pageInfo);
+        const yCanvas = (pageInfo.heightPt - yPdf) * scale;
+
+        ctx.save();
+        ctx.globalAlpha = state.headerOpacity / 100;
+        ctx.font = makeCanvasFont(state.fontFamily, state.bold, state.italic, state.fontSize, scale);
+        ctx.fillStyle = state.color;
+        ctx.textBaseline = "alphabetic";
+
+        let xCanvas;
+        if (state.hAlign === "left") {
+          ctx.textAlign = "left";
+          xCanvas = state.sidePadding * scale;
+        } else if (state.hAlign === "right") {
+          ctx.textAlign = "right";
+          xCanvas = (pageInfo.widthPt - state.sidePadding) * scale;
+        } else {
+          ctx.textAlign = "center";
+          xCanvas = (pageInfo.widthPt / 2) * scale;
+        }
+        ctx.fillText(state.text, xCanvas, yCanvas);
+        ctx.restore();
+      }
+
+      // 2. Draw Free Text Items for current page
+      const visibleItems = getVisibleFreeItems(state.currentPage);
+      visibleItems.forEach((item) => {
+        const cx = item.xPct * pageInfo.widthPt * scale;
+        const cy = item.yPct * pageInfo.heightPt * scale;
+        const rad = (-item.rotation * Math.PI) / 180;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rad);
+        ctx.font = makeCanvasFont(item.fontFamily, item.bold, item.italic, item.fontSize, scale);
+
+        const displayStr = item.text || "(Empty)";
+        const metrics = ctx.measureText(displayStr);
+        const textW = Math.max(24, metrics.width);
+        const capH = item.fontSize * 0.68 * scale;
+
+        ctx.globalAlpha = item.opacity / 100;
+        ctx.fillStyle = item.color;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(displayStr, -textW / 2, capH / 2);
+
+        if (item.id === state.selectedId) {
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = "#3b82f6";
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          const padX = 6;
+          const padY = 5;
+          ctx.strokeRect(-textW / 2 - padX, -capH / 2 - padY, textW + padX * 2, capH + padY * 2);
+          ctx.setLineDash([]);
+          ctx.fillStyle = "#3b82f6";
+          ctx.beginPath();
+          ctx.arc(textW / 2 + padX, capH / 2 + padY, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      });
+    }
+
+    function hitTestFreeItem(px, py) {
+      const pageInfo = state.marginsCache[state.currentPage];
+      if (!pageInfo) return null;
+      const scale = state.renderScale;
+      const ctx = overlayCanvas.getContext("2d");
+
+      const visible = getVisibleFreeItems(state.currentPage);
+      for (let i = visible.length - 1; i >= 0; i--) {
+        const item = visible[i];
+        const cx = item.xPct * pageInfo.widthPt * scale;
+        const cy = item.yPct * pageInfo.heightPt * scale;
+        const rad = (item.rotation * Math.PI) / 180;
+
+        const dx = px - cx;
+        const dy = py - cy;
+        const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
+        const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
+
+        ctx.font = makeCanvasFont(item.fontFamily, item.bold, item.italic, item.fontSize, scale);
+        const textW = Math.max(36, ctx.measureText(item.text || "(Empty)").width);
+        const capH = Math.max(20, item.fontSize * 0.85 * scale);
+        const pad = 12;
+
+        if (Math.abs(lx) <= textW / 2 + pad && Math.abs(ly) <= capH / 2 + pad) {
+          return item;
+        }
+      }
+      return null;
+    }
+
+    function getPointerPosOnCanvas(e) {
+      const rect = overlayCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+        rect
+      };
+    }
+
+    function addFreeTextItem(xPct = 0.5, yPct = 0.5, overrides = {}) {
+      if (!state.pdfJsDoc) {
+        showToast("Upload a PDF first");
+        return;
+      }
+      const item = {
+        id: state.nextId++,
+        text: "Sample Text",
+        scope: "single",
+        page: state.currentPage,
+        xPct,
+        yPct,
+        fontFamily: "Times",
+        bold: true,
+        italic: false,
+        fontSize: 18,
+        opacity: 100,
+        color: "#000000",
+        rotation: 0,
+        ...overrides
+      };
+      state.freeItems.push(item);
+      state.selectedId = item.id;
+      renderLayerList();
+      updateInspector();
+      drawOverlay();
+      return item;
+    }
+
+    function setTapToPlace(val) {
+      state.tapToPlace = val;
+      tapPlaceBtn.classList.toggle("active", val);
+      overlayCanvas.classList.toggle("placing", val);
+    }
+
+    addFreeTextBtn.addEventListener("click", () => {
+      setTapToPlace(false);
+      const count = getVisibleFreeItems(state.currentPage).length;
+      const offset = (count % 5) * 0.04;
+      addFreeTextItem(0.5, Math.min(0.85, 0.45 + offset));
+      showToast("Text added — drag on preview to move");
+    });
+
+    tapPlaceBtn.addEventListener("click", () => {
+      if (!state.pdfJsDoc) return showToast("Upload a PDF first");
+      setTapToPlace(!state.tapToPlace);
+      if (state.tapToPlace) showToast("Tap anywhere on the PDF preview");
+    });
+
+    function onPointerDown(e) {
+      if (!state.pdfJsDoc) return;
+      const { x, y, rect } = getPointerPosOnCanvas(e);
+
+      if (state.tapToPlace) {
+        e.preventDefault();
+        const xPct = Math.max(0.02, Math.min(0.98, x / rect.width));
+        const yPct = Math.max(0.02, Math.min(0.98, y / rect.height));
+        setTapToPlace(false);
+        addFreeTextItem(xPct, yPct);
+        showToast("Text placed!");
+        return;
+      }
+
+      const hit = hitTestFreeItem(x, y);
+      if (hit) {
+        e.preventDefault();
+        state.selectedId = hit.id;
+        state.draggingId = hit.id;
+        const cx = hit.xPct * rect.width;
+        const cy = hit.yPct * rect.height;
+        state.dragOffsetX = x - cx;
+        state.dragOffsetY = y - cy;
+        overlayCanvas.classList.add("dragging");
+        switchToFreeTab();
+        renderLayerList();
+        updateInspector();
+        drawOverlay();
+      } else if (state.selectedId !== null) {
+        state.selectedId = null;
+        renderLayerList();
+        updateInspector();
+        drawOverlay();
+      }
+    }
+
+    function onPointerMove(e) {
+      if (!state.draggingId) return;
+      e.preventDefault();
+      const item = state.freeItems.find((it) => it.id === state.draggingId);
+      if (!item) return;
+      const { x, y, rect } = getPointerPosOnCanvas(e);
+      item.xPct = Math.max(0.02, Math.min(0.98, (x - state.dragOffsetX) / rect.width));
+      item.yPct = Math.max(0.02, Math.min(0.98, (y - state.dragOffsetY) / rect.height));
+      freeXSlider.value = (item.xPct * 100).toFixed(1);
+      freeXVal.textContent = `${Math.round(item.xPct * 100)}%`;
+      freeYSlider.value = (item.yPct * 100).toFixed(1);
+      freeYVal.textContent = `${Math.round(item.yPct * 100)}%`;
+      drawOverlay();
+    }
+
+    function onPointerUp() {
+      if (state.draggingId) {
+        state.draggingId = null;
+        overlayCanvas.classList.remove("dragging");
+      }
+    }
+
+    overlayCanvas.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("mousemove", onPointerMove);
+    window.addEventListener("mouseup", onPointerUp);
+
+    overlayCanvas.addEventListener("touchstart", onPointerDown, { passive: false });
+    window.addEventListener("touchmove", onPointerMove, { passive: false });
+    window.addEventListener("touchend", onPointerUp);
+
+    function getSelectedItem() {
+      return state.freeItems.find((it) => it.id === state.selectedId) || null;
+    }
+
+    function renderLayerList() {
+      layerList.innerHTML = "";
+      if (state.freeItems.length === 0) {
+        layerList.innerHTML = `<div style="font-size:0.78rem; color:var(--muted); text-align:center; padding:8px;">No free text added yet.</div>`;
+        return;
+      }
+      state.freeItems.forEach((item) => {
+        const row = document.createElement("div");
+        row.className = "layer-item" + (item.id === state.selectedId ? " selected" : "");
+        const scopeLabel = item.scope === "all" ? "All Pages" : `Page ${item.page}`;
+        row.innerHTML = `
+          <div class="layer-meta">
+            <div class="layer-text">${escapeHtml(item.text || "(Empty)")}</div>
+            <div class="layer-sub">${item.fontSize}pt • ${item.opacity}% opacity${item.rotation ? ` • ${item.rotation}°` : ""}</div>
+          </div>
+          <span class="scope-pill ${item.scope}">${scopeLabel}</span>
+        `;
+        row.addEventListener("click", () => {
+          state.selectedId = item.id;
+          if (item.scope === "single" && item.page !== state.currentPage && state.pdfJsDoc) {
+            state.currentPage = item.page;
+            renderCurrentPage();
+          } else {
+            updateInspector();
+            drawOverlay();
+          }
+          renderLayerList();
+        });
+        layerList.appendChild(row);
+      });
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[m]));
+    }
+
+    function updateInspector() {
+      const item = getSelectedItem();
+      if (!item) {
+        layerInspector.style.display = "none";
+        return;
+      }
+      layerInspector.style.display = "block";
+      freeTextInput.value = item.text;
+      scopeSingleBtn.textContent = `Only Page ${item.page}`;
+      scopeSingleBtn.classList.toggle("active", item.scope === "single");
+      scopeAllBtn.classList.toggle("active", item.scope === "all");
+
+      freeFontFamily.value = item.fontFamily;
+      freeBoldBtn.classList.toggle("active", item.bold);
+      freeItalicBtn.classList.toggle("active", item.italic);
+
+      freeFontSize.value = item.fontSize;
+      freeFontSizeVal.textContent = `${item.fontSize} pt`;
+
+      freeOpacity.value = item.opacity;
+      freeOpacityVal.textContent = `${item.opacity}%`;
+
+      freeRotation.value = item.rotation;
+      freeRotationVal.textContent = `${item.rotation}°`;
+
+      freeColorPicker.value = item.color;
+      freeColorHex.textContent = item.color.toUpperCase();
+      document.querySelectorAll("#freeColorRow .color-swatch").forEach((b) => {
+        b.classList.toggle("active", b.dataset.color.toLowerCase() === item.color.toLowerCase());
+      });
+
+      freeXSlider.value = (item.xPct * 100).toFixed(1);
+      freeXVal.textContent = `${Math.round(item.xPct * 100)}%`;
+      freeYSlider.value = (item.yPct * 100).toFixed(1);
+      freeYVal.textContent = `${Math.round(item.yPct * 100)}%`;
+    }
+
+    freeTextInput.addEventListener("input", (e) => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.text = e.target.value;
+      renderLayerList();
+      drawOverlay();
+    });
+
+    scopeSingleBtn.addEventListener("click", () => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.scope = "single";
+      item.page = state.currentPage;
+      updateInspector();
+      renderLayerList();
+      drawOverlay();
+      showToast(`Applied only to Page ${item.page}`);
+    });
+
+    scopeAllBtn.addEventListener("click", () => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.scope = "all";
+      updateInspector();
+      renderLayerList();
+      drawOverlay();
+      showToast("Applied to ALL pages at same position!");
+    });
+
+    freeFontFamily.addEventListener("change", (e) => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.fontFamily = e.target.value;
+      drawOverlay();
+    });
+
+    freeBoldBtn.addEventListener("click", () => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.bold = !item.bold;
+      freeBoldBtn.classList.toggle("active", item.bold);
+      drawOverlay();
+    });
+
+    freeItalicBtn.addEventListener("click", () => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.italic = !item.italic;
+      freeItalicBtn.classList.toggle("active", item.italic);
+      drawOverlay();
+    });
+
+    freeFontSize.addEventListener("input", (e) => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.fontSize = parseInt(e.target.value, 10);
+      freeFontSizeVal.textContent = `${item.fontSize} pt`;
+      renderLayerList();
+      drawOverlay();
+    });
+
+    freeOpacity.addEventListener("input", (e) => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.opacity = parseInt(e.target.value, 10);
+      freeOpacityVal.textContent = `${item.opacity}%`;
+      renderLayerList();
+      drawOverlay();
+    });
+
+    freeRotation.addEventListener("input", (e) => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.rotation = parseInt(e.target.value, 10);
+      freeRotationVal.textContent = `${item.rotation}°`;
+      renderLayerList();
+      drawOverlay();
+    });
+
+    document.querySelectorAll("#freeColorRow .color-swatch").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = getSelectedItem();
+        if (!item) return;
+        item.color = btn.dataset.color;
+        updateInspector();
+        drawOverlay();
+      });
+    });
+
+    freeColorPicker.addEventListener("input", (e) => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.color = e.target.value;
+      updateInspector();
+      drawOverlay();
+    });
+
+    freeXSlider.addEventListener("input", (e) => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.xPct = parseFloat(e.target.value) / 100;
+      freeXVal.textContent = `${Math.round(item.xPct * 100)}%`;
+      drawOverlay();
+    });
+
+    freeYSlider.addEventListener("input", (e) => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.yPct = parseFloat(e.target.value) / 100;
+      freeYVal.textContent = `${Math.round(item.yPct * 100)}%`;
+      drawOverlay();
+    });
+
+    dupLayerBtn.addEventListener("click", () => {
+      const item = getSelectedItem();
+      if (!item) return;
+      addFreeTextItem(
+        Math.min(0.95, item.xPct + 0.03),
+        Math.min(0.95, item.yPct + 0.04),
+        {
+          text: item.text,
+          scope: "single",
+          page: state.currentPage,
+          fontFamily: item.fontFamily,
+          bold: item.bold,
+          italic: item.italic,
+          fontSize: item.fontSize,
+          opacity: item.opacity,
+          color: item.color,
+          rotation: item.rotation
+        }
+      );
+      showToast("Duplicated to current page");
+    });
+
+    delLayerBtn.addEventListener("click", () => {
+      if (state.selectedId === null) return;
+      state.freeItems = state.freeItems.filter((it) => it.id !== state.selectedId);
+      state.selectedId = state.freeItems.length ? state.freeItems[state.freeItems.length - 1].id : null;
+      renderLayerList();
+      updateInspector();
+      drawOverlay();
+      showToast("Text deleted");
+    });
+
+    // Header controls
+    headerEnabledCheckbox.addEventListener("change", (e) => {
+      state.headerEnabled = e.target.checked;
+      drawOverlay();
+    });
+    headerTextInput.addEventListener("input", (e) => {
+      state.text = e.target.value;
+      drawOverlay();
+    });
+    fontFamilySelect.addEventListener("change", (e) => {
+      state.fontFamily = e.target.value;
+      drawOverlay();
+    });
+    boldBtn.addEventListener("click", () => {
+      state.bold = !state.bold;
+      boldBtn.classList.toggle("active", state.bold);
+      drawOverlay();
+    });
+    italicBtn.addEventListener("click", () => {
+      state.italic = !state.italic;
+      italicBtn.classList.toggle("active", state.italic);
+      drawOverlay();
+    });
+    fontSizeSlider.addEventListener("input", (e) => {
+      state.fontSize = parseFloat(e.target.value);
+      fontSizeVal.textContent = `${state.fontSize} pt`;
+      drawOverlay();
+    });
+    headerOpacitySlider.addEventListener("input", (e) => {
+      state.headerOpacity = parseInt(e.target.value, 10);
+      headerOpacityVal.textContent = `${state.headerOpacity}%`;
+      drawOverlay();
+    });
+    document.querySelectorAll("#headerColorRow .color-swatch").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#headerColorRow .color-swatch").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.color = btn.dataset.color;
+        colorPicker.value = state.color;
+        colorHex.textContent = state.color.toUpperCase();
+        drawOverlay();
+      });
+    });
+    colorPicker.addEventListener("input", (e) => {
+      document.querySelectorAll("#headerColorRow .color-swatch").forEach((b) => b.classList.remove("active"));
+      state.color = e.target.value;
+      colorHex.textContent = state.color.toUpperCase();
+      drawOverlay();
+    });
+
+    function bindSegmented(groupId, stateKey) {
+      const group = document.getElementById(groupId);
+      group.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          group.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state[stateKey] = btn.dataset.val;
+          drawOverlay();
+        });
+      });
+    }
+    bindSegmented("vPosGroup", "vPos");
+    bindSegmented("hAlignGroup", "hAlign");
+
+    autoMarginCheckbox.addEventListener("change", (e) => {
+      state.autoMargin = e.target.checked;
+      drawOverlay();
+    });
+    vOffsetSlider.addEventListener("input", (e) => {
+      state.vOffset = parseInt(e.target.value, 10);
+      vOffsetVal.textContent = `${state.vOffset > 0 ? "+" : ""}${state.vOffset} pt`;
+      drawOverlay();
+    });
+    sidePaddingSlider.addEventListener("input", (e) => {
+      state.sidePadding = parseInt(e.target.value, 10);
+      sidePaddingVal.textContent = `${state.sidePadding} pt`;
+      drawOverlay();
+    });
+
+    prevPageBtn.addEventListener("click", () => {
+      if (state.currentPage > 1) {
+        state.currentPage--;
+        renderCurrentPage();
+      }
+    });
+    nextPageBtn.addEventListener("click", () => {
+      if (state.currentPage < state.totalPages) {
+        state.currentPage++;
+        renderCurrentPage();
+      }
+    });
+
+    let resizeTimer = null;
+    window.addEventListener("resize", () => {
+      if (!state.pdfJsDoc) return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => renderCurrentPage(), 220);
+    });
+
+    function hexToRgb(hex) {
+      const clean = hex.replace("#", "");
+      const num = parseInt(clean, 16);
+      return PDFLib.rgb(((num >> 16) & 255) / 255, ((num >> 8) & 255) / 255, (num & 255) / 255);
+    }
+
+    function getStandardFontKey(family, bold, italic) {
+      const { StandardFonts } = PDFLib;
+      if (family === "Times") {
+        if (bold && italic) return StandardFonts.TimesRomanBoldItalic;
+        if (bold) return StandardFonts.TimesRomanBold;
+        if (italic) return StandardFonts.TimesRomanItalic;
+        return StandardFonts.TimesRoman;
+      }
+      if (family === "Helvetica") {
+        if (bold && italic) return StandardFonts.HelveticaBoldOblique;
+        if (bold) return StandardFonts.HelveticaBold;
+        if (italic) return StandardFonts.HelveticaOblique;
+        return StandardFonts.Helvetica;
+      }
+      if (bold && italic) return StandardFonts.CourierBoldOblique;
+      if (bold) return StandardFonts.CourierBold;
+      if (italic) return StandardFonts.CourierOblique;
+      return StandardFonts.Courier;
+    }
+
+    function canEncodeWithStandardFont(font, text) {
+      try {
+        font.encodeText(text);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function renderTextToPng(pdfDoc, text, family, bold, italic, fontSize, color, cache) {
+      const cacheKey = JSON.stringify([text, family, bold, italic, fontSize, color]);
+      if (cache[cacheKey]) return cache[cacheKey];
+
+      const measureCanvas = document.createElement("canvas");
+      const mCtx = measureCanvas.getContext("2d");
+      mCtx.font = makeCanvasFont(family, bold, italic, fontSize, 1);
+      const metrics = mCtx.measureText(text);
+
+      const textW = Math.max(4, metrics.width);
+      const padX = Math.ceil(fontSize * 0.35);
+      const ascent = Math.max(metrics.actualBoundingBoxAscent || 0, fontSize * 1.15);
+      const descent = Math.max(metrics.actualBoundingBoxDescent || 0, fontSize * 0.55);
+      const padTop = Math.ceil(fontSize * 0.25);
+      const padBottom = Math.ceil(fontSize * 0.25);
+
+      const logicalW = Math.ceil(textW + padX * 2);
+      const logicalH = Math.ceil(ascent + descent + padTop + padBottom);
+      const baselineFromBottom = descent + padBottom;
+
+      // High-res 4x rendering (clamped to avoid huge memory use on very long strings)
+      const dpiScale = Math.min(4, Math.max(2, Math.floor(3800 / Math.max(1, logicalW))));
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(logicalW * dpiScale));
+      canvas.height = Math.max(1, Math.round(logicalH * dpiScale));
+      const ctx = canvas.getContext("2d");
+      ctx.scale(dpiScale, dpiScale);
+      ctx.clearRect(0, 0, logicalW, logicalH);
+      ctx.font = makeCanvasFont(family, bold, italic, fontSize, 1);
+      ctx.fillStyle = color;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(text, padX, padTop + ascent);
+
+      const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+      const pngImage = await pdfDoc.embedPng(pngBytes);
+
+      const result = { pngImage, logicalW, logicalH, textW, padX, baselineFromBottom };
+      cache[cacheKey] = result;
+      return result;
+    }
+
+    downloadBtn.addEventListener("click", async () => {
+      if (!state.pdfBytes) return;
+      const originalLabel = downloadBtn.innerHTML;
+      downloadBtn.disabled = true;
+      downloadBtn.textContent = "Processing pages...";
+
+      try {
+        const pdfDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
+        const fontCache = {};
+        const pngCache = {};
+        async function getFont(family, bold, italic) {
+          const key = getStandardFontKey(family, bold, italic);
+          if (!fontCache[key]) fontCache[key] = await pdfDoc.embedFont(key);
+          return fontCache[key];
+        }
+
+        const pages = pdfDoc.getPages();
+
+        for (let i = 0; i < pages.length; i++) {
+          const page = pages[i];
+          const pageNum = i + 1;
+          const { width, height } = page.getSize();
+
+          // 1. Margin Header
+          if (state.headerEnabled && state.text) {
+            const hFont = await getFont(state.fontFamily, state.bold, state.italic);
+            let pageInfo = { topPt: 36, bottomPt: 36, widthPt: width, heightPt: height };
+            if (state.autoMargin) {
+              pageInfo = await detectPageMargins(pageNum);
+              pageInfo = { ...pageInfo, widthPt: width, heightPt: height };
+            }
+
+            const y = computeHeaderBaselineY_PDF(pageInfo);
+
+            if (canEncodeWithStandardFont(hFont, state.text)) {
+              const textWidth = hFont.widthOfTextAtSize(state.text, state.fontSize);
+              let x;
+              if (state.hAlign === "left") x = state.sidePadding;
+              else if (state.hAlign === "right") x = width - state.sidePadding - textWidth;
+              else x = (width - textWidth) / 2;
+
+              page.drawText(state.text, {
+                x,
+                y,
+                size: state.fontSize,
+                font: hFont,
+                color: hexToRgb(state.color),
+                opacity: state.headerOpacity / 100
+              });
+            } else {
+              const rendered = await renderTextToPng(
+                pdfDoc, state.text, state.fontFamily, state.bold, state.italic, state.fontSize, state.color, pngCache
+              );
+              let imgX;
+              if (state.hAlign === "left") imgX = state.sidePadding - rendered.padX;
+              else if (state.hAlign === "right") imgX = width - state.sidePadding - rendered.textW - rendered.padX;
+              else imgX = width / 2 - (rendered.padX + rendered.textW / 2);
+
+              const imgY = y - rendered.baselineFromBottom;
+              page.drawImage(rendered.pngImage, {
+                x: imgX,
+                y: imgY,
+                width: rendered.logicalW,
+                height: rendered.logicalH,
+                opacity: state.headerOpacity / 100
+              });
+            }
+          }
+
+          // 2. Free Text Items
+          const pageItems = getVisibleFreeItems(pageNum);
+          for (const item of pageItems) {
+            if (!item.text) continue;
+            const fFont = await getFont(item.fontFamily, item.bold, item.italic);
+            const capH = item.fontSize * 0.68;
+            const cx = item.xPct * width;
+            const cy = (1 - item.yPct) * height;
+            const theta = (item.rotation * Math.PI) / 180;
+
+            if (canEncodeWithStandardFont(fFont, item.text)) {
+              const textW = fFont.widthOfTextAtSize(item.text, item.fontSize);
+              const dx = -textW / 2;
+              const dy = -capH / 2;
+              const x = cx + dx * Math.cos(theta) - dy * Math.sin(theta);
+              const y = cy + dx * Math.sin(theta) + dy * Math.cos(theta);
+
+              page.drawText(item.text, {
+                x,
+                y,
+                size: item.fontSize,
+                font: fFont,
+                color: hexToRgb(item.color),
+                opacity: item.opacity / 100,
+                rotate: PDFLib.degrees(item.rotation)
+              });
+            } else {
+              const rendered = await renderTextToPng(
+                pdfDoc, item.text, item.fontFamily, item.bold, item.italic, item.fontSize, item.color, pngCache
+              );
+              const dx = -(rendered.padX + rendered.textW / 2);
+              const dy = -capH / 2 - rendered.baselineFromBottom;
+              const x = cx + dx * Math.cos(theta) - dy * Math.sin(theta);
+              const y = cy + dx * Math.sin(theta) + dy * Math.cos(theta);
+
+              page.drawImage(rendered.pngImage, {
+                x,
+                y,
+                width: rendered.logicalW,
+                height: rendered.logicalH,
+                opacity: item.opacity / 100,
+                rotate: PDFLib.degrees(item.rotation)
+              });
+            }
+          }
+        }
+
+        const outBytes = await pdfDoc.save();
+        const blob = new Blob([outBytes], { type: "application/pdf" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const baseName = state.fileName.replace(/\.pdf$/i, "");
+        a.href = url;
+        a.download = `${baseName} (Edited).pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        showToast("Edited PDF downloaded!");
+      } catch (err) {
+        console.error(err);
+        showToast("Error generating PDF: " + (err && err.message ? err.message : "Unknown error"));
+      } finally {
+        downloadBtn.disabled = false;
+        downloadBtn.innerHTML = originalLabel;
+      }
+    });
+
+    renderLayerList();
+  </script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch((err) => {
+          console.log("SW registration failed:", err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
