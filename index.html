@@ -637,6 +637,54 @@
       color: var(--muted);
     }
 
+    .layer-thumb {
+      width: 30px;
+      height: 30px;
+      border-radius: 5px;
+      object-fit: contain;
+      background: repeating-conic-gradient(#334155 0% 25%, #1e293b 0% 50%) 50% / 8px 8px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .img-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+
+    .img-preview-thumb {
+      width: 46px;
+      height: 46px;
+      border-radius: 6px;
+      object-fit: contain;
+      background: repeating-conic-gradient(#334155 0% 25%, #1e293b 0% 50%) 50% / 10px 10px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .img-preview-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .img-preview-name {
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .img-preview-dim {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
     .scope-pill {
       font-size: 0.68rem;
       padding: 2px 7px;
@@ -903,7 +951,7 @@
       <div class="card">
         <div class="mode-tabs">
           <button type="button" class="mode-tab active" data-tab="headerTab">Margin Header</button>
-          <button type="button" class="mode-tab" data-tab="freeTab">Free Text / Watermark</button>
+          <button type="button" class="mode-tab" data-tab="freeTab">Text &amp; Image / Watermark</button>
         </div>
 
         <!-- TAB 1: MARGIN HEADER -->
@@ -966,7 +1014,7 @@
             </div>
             <div>
               <label class="field-label" for="headerOpacity">Opacity <span class="val-tag" id="headerOpacityVal">100%</span></label>
-              <input type="range" id="headerOpacity" min="5" max="100" step="5" value="100" />
+              <input type="range" id="headerOpacity" min="0" max="100" step="1" value="100" />
             </div>
           </div>
 
@@ -1025,13 +1073,16 @@
         <!-- TAB 2: FREE TEXT / WATERMARK -->
         <div class="tab-pane" id="freeTab">
           <div class="hint-box">
-            💡 <b>Tip:</b> Click <b>+ Add Text</b> or toggle <b>Tap to Place</b>, then <b>drag</b> any text directly on the PDF preview to move it anywhere!
+            💡 <b>Tip:</b> Add <b>Text</b> or an <b>Image / Logo / Signature</b>, then <b>drag</b> it directly on the PDF preview to move it anywhere!
           </div>
 
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn-sm" id="addFreeTextBtn" style="flex:1; background:var(--accent); border-color:var(--accent); color:#fff;">+ Add Text Here</button>
-            <button type="button" class="btn-sm" id="tapPlaceBtn" style="flex:1;">🎯 Tap Preview to Place</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-sm" id="addFreeTextBtn" style="flex:1; background:var(--accent); border-color:var(--accent); color:#fff;">+ Add Text</button>
+            <button type="button" class="btn-sm" id="addFreeImageBtn" style="flex:1; background:#0d9488; border-color:#0d9488; color:#fff;">🖼 + Add Image</button>
+            <button type="button" class="btn-sm" id="tapPlaceBtn" style="width:100%;">🎯 Tap Preview to Place Text</button>
           </div>
+          <input type="file" id="freeImageInput" accept="image/png,image/jpeg,image/webp,image/*" style="display:none;" />
+          <input type="file" id="replaceImageInput" accept="image/png,image/jpeg,image/webp,image/*" style="display:none;" />
 
           <!-- Layers List -->
           <div class="layer-list" id="layerList"></div>
@@ -1040,16 +1091,30 @@
           <div id="layerInspector" style="display:none;">
             <div class="divider"></div>
             <div class="card-title" style="margin-bottom:8px;">
-              <span>Edit Selected Text</span>
+              <span id="inspectorTitle">Edit Selected Text</span>
               <div style="display:flex; gap:6px;">
                 <button type="button" class="btn-sm" id="dupLayerBtn" title="Duplicate">Copy</button>
                 <button type="button" class="btn-sm danger" id="delLayerBtn" title="Delete">Delete</button>
               </div>
             </div>
 
-            <div class="control-group">
+            <!-- Text-only content input -->
+            <div class="control-group" id="textContentGroup">
               <label class="field-label" for="freeTextInput">Text Content</label>
               <input type="text" id="freeTextInput" placeholder="Type anything..." />
+            </div>
+
+            <!-- Image-only preview & replace -->
+            <div class="control-group" id="imageContentGroup" style="display:none;">
+              <label class="field-label">Selected Image</label>
+              <div class="img-preview-row">
+                <img id="imgPreviewThumb" class="img-preview-thumb" alt="Selected image" />
+                <div class="img-preview-meta">
+                  <div class="img-preview-name" id="imgPreviewName">image.png</div>
+                  <div class="img-preview-dim" id="imgPreviewDim">—</div>
+                </div>
+                <button type="button" class="btn-sm" id="replaceImageBtn">Change</button>
+              </div>
             </div>
 
             <div class="control-group">
@@ -1065,7 +1130,8 @@
               </div>
             </div>
 
-            <div class="control-group row-2">
+            <!-- Text-only Font & Style -->
+            <div class="control-group row-2" id="textFontStyleGroup">
               <div>
                 <label class="field-label" for="freeFontFamily">Font</label>
                 <select id="freeFontFamily">
@@ -1084,22 +1150,27 @@
             </div>
 
             <div class="control-group row-2">
-              <div>
+              <div id="textSizeGroup">
                 <label class="field-label" for="freeFontSize">Size <span class="val-tag" id="freeFontSizeVal">18 pt</span></label>
                 <input type="range" id="freeFontSize" min="8" max="72" step="1" value="18" />
               </div>
+              <div id="imageSizeGroup" style="display:none;">
+                <label class="field-label" for="freeImgWidth">Width <span class="val-tag" id="freeImgWidthVal">35%</span></label>
+                <input type="range" id="freeImgWidth" min="5" max="100" step="1" value="35" />
+              </div>
               <div>
                 <label class="field-label" for="freeOpacity">Opacity <span class="val-tag" id="freeOpacityVal">100%</span></label>
-                <input type="range" id="freeOpacity" min="5" max="100" step="5" value="100" />
+                <input type="range" id="freeOpacity" min="0" max="100" step="1" value="100" />
               </div>
             </div>
 
             <div class="control-group">
-              <label class="field-label" for="freeRotation">Rotation (Watermark Angle) <span class="val-tag" id="freeRotationVal">0°</span></label>
-              <input type="range" id="freeRotation" min="-90" max="90" step="5" value="0" />
+              <label class="field-label" for="freeRotation">Rotation (Angle) <span class="val-tag" id="freeRotationVal">0°</span></label>
+              <input type="range" id="freeRotation" min="-180" max="180" step="5" value="0" />
             </div>
 
-            <div class="control-group">
+            <!-- Text-only Color -->
+            <div class="control-group" id="textColorGroup">
               <label class="field-label">Color <span class="val-tag" id="freeColorHex">#000000</span></label>
               <div class="color-row" id="freeColorRow">
                 <button type="button" class="color-swatch" data-color="#000000" style="background:#000000;"></button>
@@ -1253,11 +1324,27 @@
     const sidePaddingVal = document.getElementById("sidePaddingVal");
     const presetList = document.getElementById("presetList");
 
-    // Free text DOM refs
+    // Free text & image DOM refs
     const addFreeTextBtn = document.getElementById("addFreeTextBtn");
+    const addFreeImageBtn = document.getElementById("addFreeImageBtn");
+    const freeImageInput = document.getElementById("freeImageInput");
+    const replaceImageInput = document.getElementById("replaceImageInput");
+    const replaceImageBtn = document.getElementById("replaceImageBtn");
     const tapPlaceBtn = document.getElementById("tapPlaceBtn");
     const layerList = document.getElementById("layerList");
     const layerInspector = document.getElementById("layerInspector");
+    const inspectorTitle = document.getElementById("inspectorTitle");
+    const textContentGroup = document.getElementById("textContentGroup");
+    const imageContentGroup = document.getElementById("imageContentGroup");
+    const textFontStyleGroup = document.getElementById("textFontStyleGroup");
+    const textSizeGroup = document.getElementById("textSizeGroup");
+    const imageSizeGroup = document.getElementById("imageSizeGroup");
+    const textColorGroup = document.getElementById("textColorGroup");
+    const imgPreviewThumb = document.getElementById("imgPreviewThumb");
+    const imgPreviewName = document.getElementById("imgPreviewName");
+    const imgPreviewDim = document.getElementById("imgPreviewDim");
+    const freeImgWidth = document.getElementById("freeImgWidth");
+    const freeImgWidthVal = document.getElementById("freeImgWidthVal");
     const freeTextInput = document.getElementById("freeTextInput");
     const scopeSingleBtn = document.getElementById("scopeSingleBtn");
     const scopeAllBtn = document.getElementById("scopeAllBtn");
@@ -1745,7 +1832,7 @@
         ctx.restore();
       }
 
-      // 2. Draw Free Text Items for current page
+      // 2. Draw Free Text & Image Items for current page
       const visibleItems = getVisibleFreeItems(state.currentPage);
       visibleItems.forEach((item) => {
         const cx = item.xPct * pageInfo.widthPt * scale;
@@ -1755,32 +1842,54 @@
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(rad);
-        ctx.font = makeCanvasFont(item.fontFamily, item.bold, item.italic, item.fontSize, scale);
 
-        const displayStr = item.text || "(Empty)";
-        const metrics = ctx.measureText(displayStr);
-        const textW = Math.max(24, metrics.width);
-        const capH = item.fontSize * 0.68 * scale;
+        if (item.type === "image" && item.imgObj) {
+          const drawW = (item.widthPct / 100) * pageInfo.widthPt * scale;
+          const drawH = drawW / (item.aspectRatio || 1);
 
-        ctx.globalAlpha = item.opacity / 100;
-        ctx.fillStyle = item.color;
-        ctx.textAlign = "left";
-        ctx.textBaseline = "alphabetic";
-        ctx.fillText(displayStr, -textW / 2, capH / 2);
+          ctx.globalAlpha = item.opacity / 100;
+          ctx.drawImage(item.imgObj, -drawW / 2, -drawH / 2, drawW, drawH);
 
-        if (item.id === state.selectedId) {
-          ctx.globalAlpha = 1;
-          ctx.strokeStyle = "#3b82f6";
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([4, 3]);
-          const padX = 6;
-          const padY = 5;
-          ctx.strokeRect(-textW / 2 - padX, -capH / 2 - padY, textW + padX * 2, capH + padY * 2);
-          ctx.setLineDash([]);
-          ctx.fillStyle = "#3b82f6";
-          ctx.beginPath();
-          ctx.arc(textW / 2 + padX, capH / 2 + padY, 3.5, 0, Math.PI * 2);
-          ctx.fill();
+          if (item.id === state.selectedId) {
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = "#3b82f6";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 3]);
+            const pad = 4;
+            ctx.strokeRect(-drawW / 2 - pad, -drawH / 2 - pad, drawW + pad * 2, drawH + pad * 2);
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#3b82f6";
+            ctx.beginPath();
+            ctx.arc(drawW / 2 + pad, drawH / 2 + pad, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          ctx.font = makeCanvasFont(item.fontFamily, item.bold, item.italic, item.fontSize, scale);
+          const displayStr = item.text || "(Empty)";
+          const metrics = ctx.measureText(displayStr);
+          const textW = Math.max(24, metrics.width);
+          const capH = item.fontSize * 0.68 * scale;
+
+          ctx.globalAlpha = item.opacity / 100;
+          ctx.fillStyle = item.color;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "alphabetic";
+          ctx.fillText(displayStr, -textW / 2, capH / 2);
+
+          if (item.id === state.selectedId) {
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = "#3b82f6";
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 3]);
+            const padX = 6;
+            const padY = 5;
+            ctx.strokeRect(-textW / 2 - padX, -capH / 2 - padY, textW + padX * 2, capH + padY * 2);
+            ctx.setLineDash([]);
+            ctx.fillStyle = "#3b82f6";
+            ctx.beginPath();
+            ctx.arc(textW / 2 + padX, capH / 2 + padY, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.restore();
       });
@@ -1804,13 +1913,22 @@
         const lx = dx * Math.cos(rad) - dy * Math.sin(rad);
         const ly = dx * Math.sin(rad) + dy * Math.cos(rad);
 
-        ctx.font = makeCanvasFont(item.fontFamily, item.bold, item.italic, item.fontSize, scale);
-        const textW = Math.max(36, ctx.measureText(item.text || "(Empty)").width);
-        const capH = Math.max(20, item.fontSize * 0.85 * scale);
-        const pad = 12;
+        if (item.type === "image") {
+          const drawW = Math.max(24, (item.widthPct / 100) * pageInfo.widthPt * scale);
+          const drawH = Math.max(24, drawW / (item.aspectRatio || 1));
+          const pad = 10;
+          if (Math.abs(lx) <= drawW / 2 + pad && Math.abs(ly) <= drawH / 2 + pad) {
+            return item;
+          }
+        } else {
+          ctx.font = makeCanvasFont(item.fontFamily, item.bold, item.italic, item.fontSize, scale);
+          const textW = Math.max(36, ctx.measureText(item.text || "(Empty)").width);
+          const capH = Math.max(20, item.fontSize * 0.85 * scale);
+          const pad = 12;
 
-        if (Math.abs(lx) <= textW / 2 + pad && Math.abs(ly) <= capH / 2 + pad) {
-          return item;
+          if (Math.abs(lx) <= textW / 2 + pad && Math.abs(ly) <= capH / 2 + pad) {
+            return item;
+          }
         }
       }
       return null;
@@ -1827,6 +1945,60 @@
       };
     }
 
+    let nextImageAssetId = 1;
+
+    async function loadImageAsset(file) {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Failed to read image"));
+        reader.readAsDataURL(file);
+      });
+
+      const imgObj = await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error("Unsupported image format"));
+        img.src = dataUrl;
+      });
+
+      const naturalW = imgObj.naturalWidth || imgObj.width || 100;
+      const naturalH = imgObj.naturalHeight || imgObj.height || 100;
+      const aspectRatio = naturalW / Math.max(1, naturalH);
+
+      let imageBytes;
+      let imageMime;
+
+      if (file.type === "image/png" || file.type === "image/jpeg") {
+        imageBytes = new Uint8Array(await file.arrayBuffer());
+        imageMime = file.type;
+      } else {
+        // Convert WebP / GIF / BMP / etc. to transparent PNG for 100% pdf-lib compatibility
+        const c = document.createElement("canvas");
+        c.width = naturalW;
+        c.height = naturalH;
+        const cCtx = c.getContext("2d");
+        cCtx.drawImage(imgObj, 0, 0);
+        const pngBlob = await new Promise((resolve) => c.toBlob(resolve, "image/png"));
+        imageBytes = new Uint8Array(await pngBlob.arrayBuffer());
+        imageMime = "image/png";
+        c.width = 0;
+        c.height = 0;
+      }
+
+      return {
+        imageKey: `img_${nextImageAssetId++}`,
+        imageName: file.name || "Image",
+        dataUrl,
+        imgObj,
+        naturalW,
+        naturalH,
+        aspectRatio,
+        imageBytes,
+        imageMime
+      };
+    }
+
     function addFreeTextItem(xPct = 0.5, yPct = 0.5, overrides = {}) {
       if (!state.pdfJsDoc) {
         showToast("Upload a PDF first");
@@ -1834,6 +2006,7 @@
       }
       const item = {
         id: state.nextId++,
+        type: "text",
         text: "Sample Text",
         scope: "single",
         page: state.currentPage,
@@ -1869,6 +2042,79 @@
       const offset = (count % 5) * 0.04;
       addFreeTextItem(0.5, Math.min(0.85, 0.45 + offset));
       showToast("Text added — drag on preview to move");
+    });
+
+    function addFreeImageItem(asset, xPct = 0.5, yPct = 0.5, overrides = {}) {
+      if (!state.pdfJsDoc) {
+        showToast("Upload a PDF first");
+        return;
+      }
+      const item = {
+        id: state.nextId++,
+        type: "image",
+        scope: "single",
+        page: state.currentPage,
+        pageRange: `${state.currentPage}`,
+        xPct,
+        yPct,
+        widthPct: 35,
+        opacity: 100,
+        rotation: 0,
+        ...asset,
+        ...overrides
+      };
+      state.freeItems.push(item);
+      state.selectedId = item.id;
+      renderLayerList();
+      updateInspector();
+      drawOverlay();
+      return item;
+    }
+
+    addFreeImageBtn.addEventListener("click", () => {
+      if (!state.pdfJsDoc) return showToast("Upload a PDF first");
+      setTapToPlace(false);
+      freeImageInput.value = "";
+      freeImageInput.click();
+    });
+
+    freeImageInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        const asset = await loadImageAsset(file);
+        const count = getVisibleFreeItems(state.currentPage).length;
+        const offset = (count % 5) * 0.03;
+        addFreeImageItem(asset, 0.5, Math.min(0.82, 0.48 + offset));
+        showToast("Image added — drag on preview to move");
+      } catch (err) {
+        console.error(err);
+        showToast("Could not load image file");
+      }
+    });
+
+    replaceImageBtn.addEventListener("click", () => {
+      const item = getSelectedItem();
+      if (!item || item.type !== "image") return;
+      replaceImageInput.value = "";
+      replaceImageInput.click();
+    });
+
+    replaceImageInput.addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      const item = getSelectedItem();
+      if (!file || !item || item.type !== "image") return;
+      try {
+        const asset = await loadImageAsset(file);
+        Object.assign(item, asset);
+        renderLayerList();
+        updateInspector();
+        drawOverlay();
+        showToast("Image updated!");
+      } catch (err) {
+        console.error(err);
+        showToast("Could not load image file");
+      }
     });
 
     tapPlaceBtn.addEventListener("click", () => {
@@ -1950,7 +2196,7 @@
     function renderLayerList() {
       layerList.innerHTML = "";
       if (state.freeItems.length === 0) {
-        layerList.innerHTML = `<div style="font-size:0.78rem; color:var(--muted); text-align:center; padding:8px;">No free text added yet.</div>`;
+        layerList.innerHTML = `<div style="font-size:0.78rem; color:var(--muted); text-align:center; padding:8px;">No text or image added yet.</div>`;
         return;
       }
       state.freeItems.forEach((item) => {
@@ -1962,13 +2208,24 @@
           const rTxt = (item.pageRange || "").trim();
           scopeLabel = rTxt ? `Pages: ${rTxt.length > 12 ? rTxt.slice(0, 12) + "…" : rTxt}` : "Range (Empty)";
         }
-        row.innerHTML = `
-          <div class="layer-meta">
-            <div class="layer-text">${escapeHtml(item.text || "(Empty)")}</div>
-            <div class="layer-sub">${item.fontSize}pt • ${item.opacity}% opacity${item.rotation ? ` • ${item.rotation}°` : ""}</div>
-          </div>
-          <span class="scope-pill ${item.scope}">${escapeHtml(scopeLabel)}</span>
-        `;
+        if (item.type === "image") {
+          row.innerHTML = `
+            <img class="layer-thumb" src="${item.dataUrl}" alt="" />
+            <div class="layer-meta">
+              <div class="layer-text">🖼 ${escapeHtml(item.imageName || "Image")}</div>
+              <div class="layer-sub">${item.widthPct}% width • ${item.opacity}% opacity${item.rotation ? ` • ${item.rotation}°` : ""}</div>
+            </div>
+            <span class="scope-pill ${item.scope}">${escapeHtml(scopeLabel)}</span>
+          `;
+        } else {
+          row.innerHTML = `
+            <div class="layer-meta">
+              <div class="layer-text">${escapeHtml(item.text || "(Empty)")}</div>
+              <div class="layer-sub">${item.fontSize}pt • ${item.opacity}% opacity${item.rotation ? ` • ${item.rotation}°` : ""}</div>
+            </div>
+            <span class="scope-pill ${item.scope}">${escapeHtml(scopeLabel)}</span>
+          `;
+        }
         row.addEventListener("click", () => {
           state.selectedId = item.id;
           if (state.pdfJsDoc && item.scope === "single" && item.page !== state.currentPage) {
@@ -2006,7 +2263,15 @@
         return;
       }
       layerInspector.style.display = "block";
-      freeTextInput.value = item.text;
+      const isImg = item.type === "image";
+      inspectorTitle.textContent = isImg ? "Edit Selected Image" : "Edit Selected Text";
+      textContentGroup.style.display = isImg ? "none" : "block";
+      imageContentGroup.style.display = isImg ? "block" : "none";
+      textFontStyleGroup.style.display = isImg ? "none" : "grid";
+      textSizeGroup.style.display = isImg ? "none" : "block";
+      imageSizeGroup.style.display = isImg ? "block" : "none";
+      textColorGroup.style.display = isImg ? "none" : "block";
+
       scopeSingleBtn.textContent = `Page ${item.page}`;
       scopeSingleBtn.classList.toggle("active", item.scope === "single");
       scopeAllBtn.classList.toggle("active", item.scope === "all");
@@ -2015,24 +2280,33 @@
       freePageRangeInput.value = item.pageRange || "";
       updateFreeRangeHelp(item);
 
-      freeFontFamily.value = item.fontFamily;
-      freeBoldBtn.classList.toggle("active", item.bold);
-      freeItalicBtn.classList.toggle("active", item.italic);
+      if (isImg) {
+        imgPreviewThumb.src = item.dataUrl;
+        imgPreviewName.textContent = item.imageName || "Image";
+        imgPreviewDim.textContent = `${item.naturalW} × ${item.naturalH} px`;
+        freeImgWidth.value = item.widthPct;
+        freeImgWidthVal.textContent = `${item.widthPct}%`;
+      } else {
+        freeTextInput.value = item.text;
+        freeFontFamily.value = item.fontFamily;
+        freeBoldBtn.classList.toggle("active", item.bold);
+        freeItalicBtn.classList.toggle("active", item.italic);
 
-      freeFontSize.value = item.fontSize;
-      freeFontSizeVal.textContent = `${item.fontSize} pt`;
+        freeFontSize.value = item.fontSize;
+        freeFontSizeVal.textContent = `${item.fontSize} pt`;
+
+        freeColorPicker.value = item.color;
+        freeColorHex.textContent = item.color.toUpperCase();
+        document.querySelectorAll("#freeColorRow .color-swatch").forEach((b) => {
+          b.classList.toggle("active", b.dataset.color.toLowerCase() === item.color.toLowerCase());
+        });
+      }
 
       freeOpacity.value = item.opacity;
       freeOpacityVal.textContent = `${item.opacity}%`;
 
       freeRotation.value = item.rotation;
       freeRotationVal.textContent = `${item.rotation}°`;
-
-      freeColorPicker.value = item.color;
-      freeColorHex.textContent = item.color.toUpperCase();
-      document.querySelectorAll("#freeColorRow .color-swatch").forEach((b) => {
-        b.classList.toggle("active", b.dataset.color.toLowerCase() === item.color.toLowerCase());
-      });
 
       freeXSlider.value = (item.xPct * 100).toFixed(1);
       freeXVal.textContent = `${Math.round(item.xPct * 100)}%`;
@@ -2116,11 +2390,20 @@
 
     freeFontSize.addEventListener("input", (e) => {
       const item = getSelectedItem();
-      if (!item) return;
+      if (!item || item.type === "image") return;
       item.fontSize = parseInt(e.target.value, 10);
       freeFontSizeVal.textContent = `${item.fontSize} pt`;
       renderLayerList();
-      drawOverlay();
+      scheduleOverlayDraw();
+    });
+
+    freeImgWidth.addEventListener("input", (e) => {
+      const item = getSelectedItem();
+      if (!item || item.type !== "image") return;
+      item.widthPct = parseInt(e.target.value, 10);
+      freeImgWidthVal.textContent = `${item.widthPct}%`;
+      renderLayerList();
+      scheduleOverlayDraw();
     });
 
     freeOpacity.addEventListener("input", (e) => {
@@ -2129,7 +2412,7 @@
       item.opacity = parseInt(e.target.value, 10);
       freeOpacityVal.textContent = `${item.opacity}%`;
       renderLayerList();
-      drawOverlay();
+      scheduleOverlayDraw();
     });
 
     freeRotation.addEventListener("input", (e) => {
@@ -2138,7 +2421,7 @@
       item.rotation = parseInt(e.target.value, 10);
       freeRotationVal.textContent = `${item.rotation}°`;
       renderLayerList();
-      drawOverlay();
+      scheduleOverlayDraw();
     });
 
     document.querySelectorAll("#freeColorRow .color-swatch").forEach((btn) => {
@@ -2178,23 +2461,49 @@
     dupLayerBtn.addEventListener("click", () => {
       const item = getSelectedItem();
       if (!item) return;
-      addFreeTextItem(
-        Math.min(0.95, item.xPct + 0.03),
-        Math.min(0.95, item.yPct + 0.04),
-        {
-          text: item.text,
-          scope: "single",
-          page: state.currentPage,
-          pageRange: `${state.currentPage}`,
-          fontFamily: item.fontFamily,
-          bold: item.bold,
-          italic: item.italic,
-          fontSize: item.fontSize,
-          opacity: item.opacity,
-          color: item.color,
-          rotation: item.rotation
-        }
-      );
+      if (item.type === "image") {
+        addFreeImageItem(
+          {
+            imageKey: item.imageKey,
+            imageName: item.imageName,
+            dataUrl: item.dataUrl,
+            imgObj: item.imgObj,
+            naturalW: item.naturalW,
+            naturalH: item.naturalH,
+            aspectRatio: item.aspectRatio,
+            imageBytes: item.imageBytes,
+            imageMime: item.imageMime
+          },
+          Math.min(0.95, item.xPct + 0.03),
+          Math.min(0.95, item.yPct + 0.04),
+          {
+            scope: "single",
+            page: state.currentPage,
+            pageRange: `${state.currentPage}`,
+            widthPct: item.widthPct,
+            opacity: item.opacity,
+            rotation: item.rotation
+          }
+        );
+      } else {
+        addFreeTextItem(
+          Math.min(0.95, item.xPct + 0.03),
+          Math.min(0.95, item.yPct + 0.04),
+          {
+            text: item.text,
+            scope: "single",
+            page: state.currentPage,
+            pageRange: `${state.currentPage}`,
+            fontFamily: item.fontFamily,
+            bold: item.bold,
+            italic: item.italic,
+            fontSize: item.fontSize,
+            opacity: item.opacity,
+            color: item.color,
+            rotation: item.rotation
+          }
+        );
+      }
       showToast("Duplicated to current page");
     });
 
@@ -2205,7 +2514,7 @@
       renderLayerList();
       updateInspector();
       drawOverlay();
-      showToast("Text deleted");
+      showToast("Layer deleted");
     });
 
     // Header controls
@@ -2453,6 +2762,18 @@
         const pdfDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
         const fontCache = {};
         const pngCache = {};
+        const embeddedImageCache = {};
+        async function getEmbeddedImage(item) {
+          if (embeddedImageCache[item.imageKey]) return embeddedImageCache[item.imageKey];
+          let embedded;
+          if (item.imageMime === "image/jpeg") {
+            embedded = await pdfDoc.embedJpg(item.imageBytes);
+          } else {
+            embedded = await pdfDoc.embedPng(item.imageBytes);
+          }
+          embeddedImageCache[item.imageKey] = embedded;
+          return embedded;
+        }
         async function getFont(family, bold, italic) {
           const key = getStandardFontKey(family, bold, italic);
           if (!fontCache[key]) fontCache[key] = await pdfDoc.embedFont(key);
@@ -2474,7 +2795,7 @@
           const { width, height } = page.getSize();
 
           // 1. Margin Header (respecting page range)
-          if (isHeaderVisibleOnPage(pageNum)) {
+          if (isHeaderVisibleOnPage(pageNum) && state.headerOpacity > 0) {
             const hFont = await getFont(state.fontFamily, state.bold, state.italic);
             let pageInfo = { topPt: 36, bottomPt: 36, widthPt: width, heightPt: height };
             if (state.autoMargin) {
@@ -2519,15 +2840,38 @@
             }
           }
 
-          // 2. Free Text Items
+          // 2. Free Text & Image Items
           const pageItems = getVisibleFreeItems(pageNum);
           for (const item of pageItems) {
-            if (!item.text) continue;
-            const fFont = await getFont(item.fontFamily, item.bold, item.italic);
-            const capH = item.fontSize * 0.68;
+            if (item.opacity <= 0) continue;
             const cx = item.xPct * width;
             const cy = (1 - item.yPct) * height;
             const theta = (item.rotation * Math.PI) / 180;
+
+            if (item.type === "image") {
+              if (!item.imageBytes) continue;
+              const pdfImg = await getEmbeddedImage(item);
+              const drawW = (item.widthPct / 100) * width;
+              const drawH = drawW / (item.aspectRatio || 1);
+              const dx = -drawW / 2;
+              const dy = -drawH / 2;
+              const x = cx + dx * Math.cos(theta) - dy * Math.sin(theta);
+              const y = cy + dx * Math.sin(theta) + dy * Math.cos(theta);
+
+              page.drawImage(pdfImg, {
+                x,
+                y,
+                width: drawW,
+                height: drawH,
+                opacity: item.opacity / 100,
+                rotate: PDFLib.degrees(item.rotation)
+              });
+              continue;
+            }
+
+            if (!item.text) continue;
+            const fFont = await getFont(item.fontFamily, item.bold, item.italic);
+            const capH = item.fontSize * 0.68;
 
             if (canEncodeWithStandardFont(fFont, item.text)) {
               const textW = fFont.widthOfTextAtSize(item.text, item.fontSize);
