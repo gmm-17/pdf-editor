@@ -1054,7 +1054,7 @@
                 <span>Auto White Margin Detection</span>
                 <small>Centers text inside each page's white margin</small>
               </div>
-              <input type="checkbox" id="autoMargin" checked />
+              <input type="checkbox" id="autoMargin" />
             </label>
           </div>
 
@@ -1268,7 +1268,9 @@
       color: "#000000",
       vPos: "top",
       hAlign: "center",
-      autoMargin: true,
+      autoMargin: false,
+      isProcessing: false,
+      wakeLock: null,
       vOffset: 0,
       sidePadding: 24,
 
@@ -2752,11 +2754,40 @@
       return result;
     }
 
+    async function acquireWakeLock() {
+      if (!("wakeLock" in navigator)) return;
+      try {
+        if (!state.wakeLock) {
+          state.wakeLock = await navigator.wakeLock.request("screen");
+          state.wakeLock.addEventListener("release", () => {
+            state.wakeLock = null;
+          });
+        }
+      } catch (e) {}
+    }
+
+    async function releaseWakeLock() {
+      if (state.wakeLock) {
+        try {
+          await state.wakeLock.release();
+        } catch (e) {}
+        state.wakeLock = null;
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && state.isProcessing) {
+        acquireWakeLock();
+      }
+    });
+
     downloadBtn.addEventListener("click", async () => {
-      if (!state.pdfBytes) return;
+      if (!state.pdfBytes || state.isProcessing) return;
       const originalLabel = downloadBtn.innerHTML;
+      state.isProcessing = true;
       downloadBtn.disabled = true;
       downloadBtn.textContent = "Processing pages...";
+      await acquireWakeLock();
 
       try {
         const pdfDoc = await PDFLib.PDFDocument.load(state.pdfBytes);
@@ -2781,15 +2812,21 @@
         }
 
         const pages = pdfDoc.getPages();
+        let lastYieldTime = performance.now();
 
         for (let i = 0; i < pages.length; i++) {
           const page = pages[i];
           const pageNum = i + 1;
 
-          // Live progress + periodic yield so mobile browser never freezes on large PDFs
-          if (i % 3 === 0 || i === pages.length - 1) {
+          // Background-friendly progress & yielding:
+          // Only yield with setTimeout when tab is visible so Chrome does not throttle timers in background
+          const now = performance.now();
+          if (i === 0 || i === pages.length - 1 || now - lastYieldTime >= 60) {
             downloadBtn.textContent = `Processing page ${pageNum} / ${pages.length}...`;
-            await new Promise((r) => setTimeout(r, 0));
+            if (!document.hidden) {
+              await new Promise((r) => setTimeout(r, 0));
+            }
+            lastYieldTime = performance.now();
           }
 
           const { width, height } = page.getSize();
@@ -2927,6 +2964,8 @@
         console.error(err);
         showToast("Error generating PDF: " + (err && err.message ? err.message : "Unknown error"));
       } finally {
+        state.isProcessing = false;
+        await releaseWakeLock();
         downloadBtn.disabled = false;
         downloadBtn.innerHTML = originalLabel;
       }
