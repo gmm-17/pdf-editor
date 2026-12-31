@@ -1,4 +1,4 @@
-const CACHE_NAME = "marzan-pdf-editor-v2";
+const CACHE_NAME = "marzan-pdf-editor-v3";
 const CORE_ASSETS = [
   "./",
   "./index.html",
