@@ -250,7 +250,7 @@
     /* Main Mode Tabs */
     .mode-tabs {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
@@ -1308,6 +1308,96 @@
       font-size: 0.74rem;
     }
 
+    #overlayCanvas.drawing {
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    #overlayCanvas.erasing {
+      cursor: cell;
+      touch-action: none;
+    }
+
+    .draw-tool-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+    }
+
+    .draw-tool-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 7px 2px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .draw-tool-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .tool-split-container {
+      width: 100%;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+
+    @media (min-width: 880px) {
+      .tool-split-container {
+        grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+        align-items: start;
+      }
+    }
+
+    .block-pdf-select {
+      width: auto !important;
+      max-width: 190px !important;
+      padding: 6px 8px !important;
+      font-size: 0.78rem !important;
+      font-weight: 700;
+    }
+
+    .merge-add-bar {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    .merge-add-bar select {
+      flex: 1;
+      min-width: 150px;
+      padding: 7px 9px;
+      font-size: 0.82rem;
+    }
+
+    .preview-canvas-plain {
+      display: block;
+      max-width: 100%;
+      height: auto;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      background: #fff;
+    }
+
   </style>
 </head>
 <body>
@@ -1356,8 +1446,9 @@
       <!-- 2. Editor Tabs -->
       <div class="card">
         <div class="mode-tabs">
-          <button type="button" class="mode-tab active" data-tab="headerTab">Margin Header</button>
-          <button type="button" class="mode-tab" data-tab="freeTab">Text &amp; Image / Watermark</button>
+          <button type="button" class="mode-tab active" data-tab="headerTab">Header</button>
+          <button type="button" class="mode-tab" data-tab="freeTab">Text / Img</button>
+          <button type="button" class="mode-tab" data-tab="drawTab">✏️ Draw</button>
         </div>
 
         <!-- TAB 1: MARGIN HEADER -->
@@ -1601,6 +1692,64 @@
           </div>
         </div>
 
+
+        <!-- TAB 3: DRAW & HIGHLIGHT -->
+        <div class="tab-pane" id="drawTab">
+          <div class="hint-box">
+            🖍️ <b>Tip:</b> Draw, underline, box, or highlight directly on the PDF preview! Toggle <b>Scroll Mode</b> anytime to scroll the page on mobile.
+          </div>
+
+          <div class="control-group">
+            <div class="segmented" id="drawTouchModeGroup">
+              <button type="button" class="active" data-val="draw">✏️ Draw Active</button>
+              <button type="button" data-val="scroll">✋ Scroll Page</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label">Tool</label>
+            <div class="draw-tool-grid" id="drawToolGroup">
+              <button type="button" class="draw-tool-btn active" data-tool="highlight"><span>🖍️</span><span>Highlight</span></button>
+              <button type="button" class="draw-tool-btn" data-tool="pen"><span>✏️</span><span>Pen</span></button>
+              <button type="button" class="draw-tool-btn" data-tool="line"><span>📏</span><span>Line</span></button>
+              <button type="button" class="draw-tool-btn" data-tool="box"><span>▭</span><span>Box</span></button>
+              <button type="button" class="draw-tool-btn" data-tool="eraser"><span>🧹</span><span>Erase</span></button>
+            </div>
+          </div>
+
+          <div class="control-group row-2">
+            <div>
+              <label class="field-label" for="drawSize">Thickness <span class="val-tag" id="drawSizeVal">18 pt</span></label>
+              <input type="range" id="drawSize" min="1" max="44" step="1" value="18" />
+            </div>
+            <div>
+              <label class="field-label" for="drawOpacity">Opacity <span class="val-tag" id="drawOpacityVal">40%</span></label>
+              <input type="range" id="drawOpacity" min="0" max="100" step="1" value="40" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label">Color <span class="val-tag" id="drawColorHex">#FACC15</span></label>
+            <div class="color-row" id="drawColorRow">
+              <button type="button" class="color-swatch active" data-color="#facc15" style="background:#facc15;" title="Yellow Highlight"></button>
+              <button type="button" class="color-swatch" data-color="#4ade80" style="background:#4ade80;" title="Green"></button>
+              <button type="button" class="color-swatch" data-color="#f43f5e" style="background:#f43f5e;" title="Red / Pink"></button>
+              <button type="button" class="color-swatch" data-color="#3b82f6" style="background:#3b82f6;" title="Blue"></button>
+              <button type="button" class="color-swatch" data-color="#a855f7" style="background:#a855f7;" title="Purple"></button>
+              <button type="button" class="color-swatch" data-color="#000000" style="background:#000000;" title="Black"></button>
+              <input type="color" id="drawColorPicker" value="#facc15" />
+            </div>
+          </div>
+
+          <div class="control-group" style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">
+            <span class="val-tag" id="drawPageCountTag">0 marks on this page</span>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn-sm" id="drawUndoBtn" disabled>↶ Undo</button>
+              <button type="button" class="btn-sm danger" id="drawClearPageBtn" disabled>Clear Page</button>
+            </div>
+          </div>
+        </div>
+
         <div class="divider"></div>
         <button type="button" class="btn-primary btn-success" id="downloadBtn" disabled>
           ⬇ Download Edited PDF
@@ -1643,169 +1792,226 @@
 
   <!-- ================= TOOL 2: IMAGE TO PDF ================= -->
   <div class="tool-section" id="toolImg2Pdf">
-    <div class="tool-container">
-      <div class="card">
-        <div class="card-title">
-          <span>1. Select One or Multiple Images</span>
-          <button type="button" class="btn-sm danger" id="i2pClearAllBtn" style="display:none;">Clear All</button>
-        </div>
-        <label class="upload-zone" id="i2pDropZone">
-          <input type="file" id="i2pFileInput" accept="image/*" multiple />
-          <div class="upload-icon">🖼️</div>
-          <div class="upload-text">Tap to add Images (JPG, PNG, WebP)</div>
-          <div class="upload-sub">Crop (Free / Auto / Rectangular), Rotate &amp; Convert 100% locally</div>
-        </label>
-        <div class="img-queue-list" id="i2pList"></div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">2. PDF Output &amp; White Margin Settings</div>
-
-        <div class="control-group">
-          <label class="field-label">Page Size</label>
-          <div class="segmented" id="i2pPageSizeGroup">
-            <button type="button" class="active" data-val="fit">Fit to Image</button>
-            <button type="button" data-val="a4">A4 (Auto Orient)</button>
+    <div class="tool-split-container">
+      <div class="controls-col" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card">
+          <div class="card-title">
+            <span>1. Select One or Multiple Images</span>
+            <button type="button" class="btn-sm danger" id="i2pClearAllBtn" style="display:none;">Clear All</button>
           </div>
-        </div>
-
-        <div class="control-group">
-          <label class="switch-row">
-            <div>
-              <span>Add White Margin (All 4 Sides)</span>
-              <small>Adds uniform white border around every page</small>
-            </div>
-            <input type="checkbox" id="i2pMarginEnabled" />
+          <label class="upload-zone" id="i2pDropZone">
+            <input type="file" id="i2pFileInput" accept="image/*" multiple />
+            <div class="upload-icon">🖼️</div>
+            <div class="upload-text">Tap to add Images (JPG, PNG, WebP)</div>
+            <div class="upload-sub">Crop (Free / Auto / Rectangular), Rotate &amp; Convert 100% locally</div>
           </label>
-          <div class="margin-panel" id="i2pMarginPanel" style="display:none;">
-            <label class="field-label" for="i2pMarginSize">Margin Thickness <span class="val-tag" id="i2pMarginVal">36 pt</span></label>
-            <input type="range" id="i2pMarginSize" min="8" max="100" step="2" value="36" />
-            <div class="preset-pills">
-              <button type="button" class="btn-sm i2p-m-preset" data-val="18">Thin (18 pt)</button>
-              <button type="button" class="btn-sm i2p-m-preset" data-val="36">Medium (36 pt)</button>
-              <button type="button" class="btn-sm i2p-m-preset" data-val="60">Wide (60 pt)</button>
-              <button type="button" class="btn-sm i2p-m-preset" data-val="84">Extra (84 pt)</button>
-            </div>
-          </div>
+          <div class="img-queue-list" id="i2pList"></div>
         </div>
 
-        <div class="divider"></div>
-        <button type="button" class="btn-primary btn-success" id="i2pConvertBtn" disabled>
-          ⬇ Convert &amp; Download PDF
-        </button>
+        <div class="card">
+          <div class="card-title">2. PDF Output &amp; White Margin Settings</div>
+
+          <div class="control-group">
+            <label class="field-label">Page Size</label>
+            <div class="segmented" id="i2pPageSizeGroup">
+              <button type="button" class="active" data-val="fit">Fit to Image</button>
+              <button type="button" data-val="a4">A4 (Auto Orient)</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="switch-row">
+              <div>
+                <span>Add White Margin (All 4 Sides)</span>
+                <small>Adds uniform white border around every page</small>
+              </div>
+              <input type="checkbox" id="i2pMarginEnabled" />
+            </label>
+            <div class="margin-panel" id="i2pMarginPanel" style="display:none;">
+              <label class="field-label" for="i2pMarginSize">Margin Thickness <span class="val-tag" id="i2pMarginVal">36 pt</span></label>
+              <input type="range" id="i2pMarginSize" min="8" max="100" step="2" value="36" />
+              <div class="preset-pills">
+                <button type="button" class="btn-sm i2p-m-preset" data-val="18">Thin (18 pt)</button>
+                <button type="button" class="btn-sm i2p-m-preset" data-val="36">Medium (36 pt)</button>
+                <button type="button" class="btn-sm i2p-m-preset" data-val="60">Wide (60 pt)</button>
+                <button type="button" class="btn-sm i2p-m-preset" data-val="84">Extra (84 pt)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <button type="button" class="btn-primary btn-success" id="i2pConvertBtn" disabled>
+            ⬇ Convert &amp; Download PDF
+          </button>
+        </div>
       </div>
+
+      <!-- Image to PDF Live Preview -->
+      <section class="card preview-panel">
+        <div class="preview-header">
+          <div class="card-title" style="margin:0;">Final PDF Preview</div>
+          <div class="page-nav">
+            <button type="button" id="i2pPrevPage" disabled title="Previous Page">◀</button>
+            <div class="page-jump-wrap" title="Type page number to jump">
+              <input type="number" id="i2pJumpInput" class="page-jump-input" min="1" placeholder="—" disabled aria-label="Jump to image page" />
+              <span class="page-total-label" id="i2pTotalLabel">/ —</span>
+            </div>
+            <button type="button" id="i2pNextPage" disabled title="Next Page">▶</button>
+          </div>
+        </div>
+        <div class="canvas-wrap" id="i2pCanvasWrap">
+          <div class="empty-preview" id="i2pEmptyPreview">
+            Add one or more images to preview the final PDF pages here.<br />
+            Changes to crop, rotation, page size, or white margin update live!
+          </div>
+          <canvas id="i2pPreviewCanvas" class="preview-canvas-plain" style="display:none;"></canvas>
+        </div>
+        <div class="margin-status">
+          <span id="i2pPreviewInfo">Page: —</span>
+          <span id="i2pPreviewMarginInfo">White margin: Off</span>
+        </div>
+      </section>
     </div>
   </div>
 
   <!-- ================= TOOL 3: MERGE PDF ================= -->
   <div class="tool-section" id="toolMerge">
-    <div class="tool-container">
-      <div class="card">
-        <div class="card-title">
-          <span>1. Add PDF Files to Merge</span>
-          <button type="button" class="btn-sm danger" id="mergeClearAllBtn" style="display:none;">Clear All</button>
+    <div class="tool-split-container">
+      <div class="controls-col" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card">
+          <div class="card-title">
+            <span>1. Add PDF Files to Merge</span>
+            <button type="button" class="btn-sm danger" id="mergeClearAllBtn" style="display:none;">Clear All</button>
+          </div>
+          <label class="upload-zone" id="mergeDropZone">
+            <input type="file" id="mergeFileInput" accept="application/pdf,.pdf" multiple />
+            <div class="upload-icon">🔗</div>
+            <div class="upload-text">Tap to add 2 or more PDF files</div>
+            <div class="upload-sub">Merge all pages, specific ranges, or insert one PDF inside another</div>
+          </label>
+          <div class="merge-file-list" id="mergeFileList"></div>
         </div>
-        <label class="upload-zone" id="mergeDropZone">
-          <input type="file" id="mergeFileInput" accept="application/pdf,.pdf" multiple />
-          <div class="upload-icon">🔗</div>
-          <div class="upload-text">Tap to add 2 or more PDF files</div>
-          <div class="upload-sub">Merge all pages, specific ranges, or insert one PDF inside another</div>
-        </label>
-        <div class="merge-file-list" id="mergeFileList"></div>
-      </div>
 
-      <div class="card" id="mergeBuilderCard" style="display:none;">
-        <div class="card-title">
-          <span>2. Quick Insert Between Pages (Optional)</span>
-        </div>
-        <div class="insert-builder">
-          <div class="row-2">
-            <div>
-              <label class="field-label" for="insBasePdf">Main PDF</label>
-              <select id="insBasePdf"></select>
-            </div>
-            <div>
-              <label class="field-label" for="insInsertPdf">PDF to Insert</label>
-              <select id="insInsertPdf"></select>
-            </div>
+        <div class="card" id="mergeBuilderCard" style="display:none;">
+          <div class="card-title">
+            <span>2. Quick Insert Between Pages (Optional)</span>
           </div>
-
-          <div class="row-2">
-            <div>
-              <label class="field-label" for="insAfterPage">Insert After Page # (0 = Start)</label>
-              <input type="text" id="insAfterPage" inputmode="numeric" value="1" placeholder="e.g. 3" />
-            </div>
-            <div>
-              <label class="field-label" for="insInsertRange">Insert Range (blank = All)</label>
-              <input type="text" id="insInsertRange" placeholder="e.g. 2-5 or all" />
-            </div>
-          </div>
-
-          <div class="control-group" style="margin-bottom:0;">
-            <label class="field-label">Remaining Pages of Main PDF</label>
-            <div class="segmented" id="insRemainGroup">
-              <button type="button" class="active" data-val="keep">Keep Remaining (Normal Order)</button>
-              <button type="button" data-val="drop">Exclude Remaining Pages</button>
-            </div>
-          </div>
-
-          <div id="insDropRangeBox" style="display:none;">
+          <div class="insert-builder">
             <div class="row-2">
               <div>
-                <label class="field-label" for="insBaseBeforeRange">Main Pages Before Insert</label>
-                <input type="text" id="insBaseBeforeRange" placeholder="e.g. 1-3 (optional)" />
+                <label class="field-label" for="insBasePdf">Main PDF</label>
+                <select id="insBasePdf"></select>
               </div>
               <div>
-                <label class="field-label" for="insBaseAfterRange">Main Pages After Insert</label>
-                <input type="text" id="insBaseAfterRange" placeholder="e.g. 6-8 (optional)" />
+                <label class="field-label" for="insInsertPdf">PDF to Insert</label>
+                <select id="insInsertPdf"></select>
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div>
+                <label class="field-label" for="insAfterPage">Insert After Page # (0 = Start)</label>
+                <input type="text" id="insAfterPage" inputmode="numeric" value="1" placeholder="e.g. 3" />
+              </div>
+              <div>
+                <label class="field-label" for="insInsertRange">Insert Range (blank = All)</label>
+                <input type="text" id="insInsertRange" placeholder="e.g. 2-5 or all" />
+              </div>
+            </div>
+
+            <div class="control-group" style="margin-bottom:0;">
+              <label class="field-label">Remaining Pages of Main PDF</label>
+              <div class="segmented" id="insRemainGroup">
+                <button type="button" class="active" data-val="keep">Keep Remaining (Normal Order)</button>
+                <button type="button" data-val="drop">Exclude Remaining Pages</button>
+              </div>
+            </div>
+
+            <div id="insDropRangeBox" style="display:none;">
+              <div class="row-2">
+                <div>
+                  <label class="field-label" for="insBaseBeforeRange">Main Pages Before Insert</label>
+                  <input type="text" id="insBaseBeforeRange" placeholder="e.g. 1-3 (optional)" />
+                </div>
+                <div>
+                  <label class="field-label" for="insBaseAfterRange">Main Pages After Insert</label>
+                  <input type="text" id="insBaseAfterRange" placeholder="e.g. 6-8 (optional)" />
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="btn-sm" id="applyInsertBtn" style="background:var(--accent); border-color:var(--accent); color:#fff; padding:9px;">
+              ✨ Apply to Merge Sequence Below
+            </button>
+          </div>
+
+          <div class="divider"></div>
+          <div class="card-title">
+            <span>3. Final Merge Sequence</span>
+            <span class="val-tag" id="mergeTotalPagesTag">0 pages</span>
+          </div>
+          <div class="merge-add-bar">
+            <select id="mergeAddPdfSelect" aria-label="Select PDF to add as block"></select>
+            <button type="button" class="btn-sm" id="mergeAddBlockBtn" style="background:var(--accent); border-color:var(--accent); color:#fff; padding:8px 12px;">+ Add Block</button>
+          </div>
+          <div class="hint-box" style="margin-bottom:6px;">
+            💡 Pick a PDF above and tap <b>+ Add Block</b>, or switch any block's PDF directly. Edit ranges (e.g. <b>1-3, 7-end</b>), reorder with <b>↑ ↓</b>, or delete unwanted blocks.
+          </div>
+          <div class="merge-block-list" id="mergeBlockList"></div>
+
+          <div class="divider"></div>
+          <div class="control-group">
+            <label class="switch-row">
+              <div>
+                <span>Add White Margin (All 4 Sides)</span>
+                <small>Adds uniform white border around every merged page</small>
+              </div>
+              <input type="checkbox" id="mergeMarginEnabled" />
+            </label>
+            <div class="margin-panel" id="mergeMarginPanel" style="display:none;">
+              <label class="field-label" for="mergeMarginSize">Margin Thickness <span class="val-tag" id="mergeMarginVal">36 pt</span></label>
+              <input type="range" id="mergeMarginSize" min="8" max="100" step="2" value="36" />
+              <div class="preset-pills">
+                <button type="button" class="btn-sm merge-m-preset" data-val="18">Thin (18 pt)</button>
+                <button type="button" class="btn-sm merge-m-preset" data-val="36">Medium (36 pt)</button>
+                <button type="button" class="btn-sm merge-m-preset" data-val="60">Wide (60 pt)</button>
+                <button type="button" class="btn-sm merge-m-preset" data-val="84">Extra (84 pt)</button>
               </div>
             </div>
           </div>
 
-          <button type="button" class="btn-sm" id="applyInsertBtn" style="background:var(--accent); border-color:var(--accent); color:#fff; padding:9px;">
-            ✨ Apply to Merge Sequence Below
+          <div class="divider"></div>
+          <button type="button" class="btn-primary btn-success" id="mergeDownloadBtn" disabled>
+            ⬇ Merge &amp; Download PDF
           </button>
         </div>
-
-        <div class="divider"></div>
-        <div class="card-title">
-          <span>3. Final Merge Sequence</span>
-          <div style="display:flex; gap:6px; align-items:center;">
-            <span class="val-tag" id="mergeTotalPagesTag">0 pages</span>
-            <button type="button" class="btn-sm" id="mergeAddBlockBtn">+ Add Block</button>
-          </div>
-        </div>
-        <div class="hint-box" style="margin-bottom:6px;">
-          💡 Edit any range (e.g. <b>1-3, 7-end</b> or <b>all</b>), reorder blocks with <b>↑ ↓</b>, or delete unwanted blocks. Only pages listed below will be in the final PDF.
-        </div>
-        <div class="merge-block-list" id="mergeBlockList"></div>
-
-        <div class="divider"></div>
-        <div class="control-group">
-          <label class="switch-row">
-            <div>
-              <span>Add White Margin (All 4 Sides)</span>
-              <small>Adds uniform white border around every merged page</small>
-            </div>
-            <input type="checkbox" id="mergeMarginEnabled" />
-          </label>
-          <div class="margin-panel" id="mergeMarginPanel" style="display:none;">
-            <label class="field-label" for="mergeMarginSize">Margin Thickness <span class="val-tag" id="mergeMarginVal">36 pt</span></label>
-            <input type="range" id="mergeMarginSize" min="8" max="100" step="2" value="36" />
-            <div class="preset-pills">
-              <button type="button" class="btn-sm merge-m-preset" data-val="18">Thin (18 pt)</button>
-              <button type="button" class="btn-sm merge-m-preset" data-val="36">Medium (36 pt)</button>
-              <button type="button" class="btn-sm merge-m-preset" data-val="60">Wide (60 pt)</button>
-              <button type="button" class="btn-sm merge-m-preset" data-val="84">Extra (84 pt)</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="divider"></div>
-        <button type="button" class="btn-primary btn-success" id="mergeDownloadBtn" disabled>
-          ⬇ Merge &amp; Download PDF
-        </button>
       </div>
+
+      <!-- Merge PDF Live Preview -->
+      <section class="card preview-panel">
+        <div class="preview-header">
+          <div class="card-title" style="margin:0;">Final Merged Preview</div>
+          <div class="page-nav">
+            <button type="button" id="mergePrevPage" disabled title="Previous Page">◀</button>
+            <div class="page-jump-wrap" title="Type page number to jump">
+              <input type="number" id="mergeJumpInput" class="page-jump-input" min="1" placeholder="—" disabled aria-label="Jump to merged page" />
+              <span class="page-total-label" id="mergeTotalLabel">/ —</span>
+            </div>
+            <button type="button" id="mergeNextPage" disabled title="Next Page">▶</button>
+          </div>
+        </div>
+        <div class="canvas-wrap" id="mergeCanvasWrap">
+          <div class="empty-preview" id="mergeEmptyPreview">
+            Add PDF files to preview the exact final merged document here.<br />
+            Reordering blocks, changing page ranges, or adding white margins updates live!
+          </div>
+          <canvas id="mergePreviewCanvas" class="preview-canvas-plain" style="display:none;"></canvas>
+        </div>
+        <div class="margin-status">
+          <span id="mergePreviewSource">Source: —</span>
+          <span id="mergePreviewMarginInfo">White margin: Off</span>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -1990,7 +2196,19 @@
       draggingId: null,
       dragOffsetX: 0,
       dragOffsetY: 0,
-      nextId: 1
+      nextId: 1,
+
+      // Draw & Highlight state
+      activeEditTab: "headerTab",
+      drawTouchMode: "draw", // "draw" | "scroll"
+      drawTool: "highlight", // "highlight" | "pen" | "line" | "box" | "eraser"
+      drawColor: "#facc15",
+      drawSize: 18,
+      drawOpacity: 40,
+      drawings: {},          // { [pageNum]: [ { tool, color, sizePt, opacity, points: [{x,y},...] } ] }
+      drawHistory: {},       // { [pageNum]: [ snapshotOfPageStrokes, ... ] }
+      activeStroke: null,
+      isErasing: false
     };
 
     // DOM refs
@@ -2089,6 +2307,12 @@
       toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2500);
     }
 
+    function updateOverlayCursorMode() {
+      const isDrawMode = state.activeEditTab === "drawTab" && state.drawTouchMode === "draw";
+      overlayCanvas.classList.toggle("drawing", isDrawMode && state.drawTool !== "eraser");
+      overlayCanvas.classList.toggle("erasing", isDrawMode && state.drawTool === "eraser");
+    }
+
     // Tabs switching
     document.querySelectorAll(".mode-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -2096,20 +2320,25 @@
         document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
         tab.classList.add("active");
         document.getElementById(tab.dataset.tab).classList.add("active");
+        state.activeEditTab = tab.dataset.tab;
         if (tab.dataset.tab !== "freeTab") {
           setTapToPlace(false);
         }
+        updateOverlayCursorMode();
+        updateDrawUI();
         drawOverlay();
       });
     });
 
     function switchToFreeTab() {
+      state.activeEditTab = "freeTab";
       document.querySelectorAll(".mode-tab").forEach((t) => {
         t.classList.toggle("active", t.dataset.tab === "freeTab");
       });
       document.querySelectorAll(".tab-pane").forEach((p) => {
         p.classList.toggle("active", p.id === "freeTab");
       });
+      updateOverlayCursorMode();
     }
 
     // Presets
@@ -2185,6 +2414,9 @@
         state.fileName = file.name;
         state.marginsCache = {};
         state.pageMetaCache = {};
+        state.drawings = {};
+        state.drawHistory = {};
+        state.activeStroke = null;
 
         const loadingTask = pdfjsLib.getDocument({ data: state.pdfBytes.slice() });
         state.pdfJsDoc = await loadingTask.promise;
@@ -2499,11 +2731,49 @@
       pageDimInfo.textContent = `Page ${pageNum}: ${Math.round(marginInfo.widthPt)} × ${Math.round(marginInfo.heightPt)} pt (${marginInfo.widthPt > marginInfo.heightPt ? "Landscape" : "Portrait"})`;
 
       updateInspector();
+      updateDrawUI();
       drawOverlay();
     }
 
     function getVisibleFreeItems(pageNum) {
       return state.freeItems.filter((item) => isFreeItemVisibleOnPage(item, pageNum));
+    }
+
+    function drawStrokeOnCtx(ctx, stroke, pageW, pageH, scale) {
+      if (!stroke || !stroke.points || !stroke.points.length || stroke.opacity <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = stroke.opacity / 100;
+      ctx.strokeStyle = stroke.color;
+      ctx.fillStyle = stroke.color;
+      ctx.lineWidth = Math.max(0.5, stroke.sizePt * scale);
+      ctx.lineCap = stroke.tool === "highlight" ? "butt" : "round";
+      ctx.lineJoin = "round";
+
+      const pts = stroke.points;
+      if (stroke.tool === "box" && pts.length >= 2) {
+        const x1 = pts[0].x * pageW * scale;
+        const y1 = pts[0].y * pageH * scale;
+        const x2 = pts[1].x * pageW * scale;
+        const y2 = pts[1].y * pageH * scale;
+        ctx.strokeRect(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1));
+      } else if (stroke.tool === "line" && pts.length >= 2) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x * pageW * scale, pts[0].y * pageH * scale);
+        ctx.lineTo(pts[1].x * pageW * scale, pts[1].y * pageH * scale);
+        ctx.stroke();
+      } else if (pts.length === 1) {
+        ctx.beginPath();
+        ctx.arc(pts[0].x * pageW * scale, pts[0].y * pageH * scale, Math.max(1, (stroke.sizePt * scale) / 2), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x * pageW * scale, pts[0].y * pageH * scale);
+        for (let i = 1; i < pts.length; i++) {
+          ctx.lineTo(pts[i].x * pageW * scale, pts[i].y * pageH * scale);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     function drawOverlay() {
@@ -2516,6 +2786,15 @@
       const ctx = overlayCanvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+
+      // 0. Draw Annotations / Highlights for current page
+      const pageStrokes = state.drawings[state.currentPage] || [];
+      for (const st of pageStrokes) {
+        drawStrokeOnCtx(ctx, st, pageInfo.widthPt, pageInfo.heightPt, scale);
+      }
+      if (state.activeStroke) {
+        drawStrokeOnCtx(ctx, state.activeStroke, pageInfo.widthPt, pageInfo.heightPt, scale);
+      }
 
       // 1. Draw Margin Header (only if enabled & matches page range)
       if (isHeaderVisibleOnPage(state.currentPage)) {
@@ -2834,9 +3113,97 @@
       if (state.tapToPlace) showToast("Tap anywhere on the PDF preview");
     });
 
+    function pushDrawHistory(pageNum) {
+      if (!state.drawHistory[pageNum]) state.drawHistory[pageNum] = [];
+      const snap = (state.drawings[pageNum] || []).map((s) => ({
+        ...s,
+        points: s.points.map((pt) => ({ x: pt.x, y: pt.y }))
+      }));
+      state.drawHistory[pageNum].push(snap);
+      if (state.drawHistory[pageNum].length > 30) state.drawHistory[pageNum].shift();
+    }
+
+    function distPointToSeg(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const lenSq = dx * dx + dy * dy;
+      if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+      let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+      t = Math.max(0, Math.min(1, t));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function eraseStrokesAt(nx, ny, rect) {
+      const list = state.drawings[state.currentPage];
+      if (!list || !list.length) return false;
+      const px = nx * rect.width, py = ny * rect.height;
+      const hitRadius = Math.max(14, state.drawSize * state.renderScale * 0.7);
+      let removedAny = false;
+      const kept = [];
+      for (const st of list) {
+        let hit = false;
+        const pts = st.points;
+        if (st.tool === "box" && pts.length >= 2) {
+          const x1 = pts[0].x * rect.width, y1 = pts[0].y * rect.height;
+          const x2 = pts[1].x * rect.width, y2 = pts[1].y * rect.height;
+          const dTop = distPointToSeg(px, py, x1, y1, x2, y1);
+          const dBot = distPointToSeg(px, py, x1, y2, x2, y2);
+          const dLeft = distPointToSeg(px, py, x1, y1, x1, y2);
+          const dRight = distPointToSeg(px, py, x2, y1, x2, y2);
+          if (Math.min(dTop, dBot, dLeft, dRight) <= hitRadius) hit = true;
+        } else if (pts.length === 1) {
+          if (Math.hypot(px - pts[0].x * rect.width, py - pts[0].y * rect.height) <= hitRadius) hit = true;
+        } else {
+          for (let i = 1; i < pts.length; i++) {
+            const d = distPointToSeg(
+              px, py,
+              pts[i - 1].x * rect.width, pts[i - 1].y * rect.height,
+              pts[i].x * rect.width, pts[i].y * rect.height
+            );
+            if (d <= hitRadius) { hit = true; break; }
+          }
+        }
+        if (hit) removedAny = true;
+        else kept.push(st);
+      }
+      if (removedAny) {
+        if (!state.isErasing) {
+          pushDrawHistory(state.currentPage);
+        }
+        state.drawings[state.currentPage] = kept;
+        updateDrawUI();
+        scheduleOverlayDraw();
+      }
+      return removedAny;
+    }
+
     function onPointerDown(e) {
       if (!state.pdfJsDoc) return;
       const { x, y, rect } = getPointerPosOnCanvas(e);
+
+      // Draw / Highlight active mode
+      if (state.activeEditTab === "drawTab" && state.drawTouchMode === "draw") {
+        e.preventDefault();
+        const nx = Math.max(0, Math.min(1, x / rect.width));
+        const ny = Math.max(0, Math.min(1, y / rect.height));
+        if (state.drawTool === "eraser") {
+          state.isErasing = false;
+          const erased = eraseStrokesAt(nx, ny, rect);
+          state.isErasing = true;
+          if (erased) drawOverlay();
+          return;
+        }
+        state.activeStroke = {
+          tool: state.drawTool,
+          color: state.drawColor,
+          sizePt: state.drawSize,
+          opacity: state.drawOpacity,
+          points: (state.drawTool === "line" || state.drawTool === "box")
+            ? [{ x: nx, y: ny }, { x: nx, y: ny }]
+            : [{ x: nx, y: ny }]
+        };
+        scheduleOverlayDraw();
+        return;
+      }
 
       if (state.tapToPlace) {
         e.preventDefault();
@@ -2871,6 +3238,31 @@
     }
 
     function onPointerMove(e) {
+      if (state.activeStroke) {
+        e.preventDefault();
+        const { x, y, rect } = getPointerPosOnCanvas(e);
+        const nx = Math.max(0, Math.min(1, x / rect.width));
+        const ny = Math.max(0, Math.min(1, y / rect.height));
+        if (state.activeStroke.tool === "line" || state.activeStroke.tool === "box") {
+          state.activeStroke.points[1] = { x: nx, y: ny };
+        } else {
+          const pts = state.activeStroke.points;
+          const last = pts[pts.length - 1];
+          if (Math.hypot((nx - last.x) * rect.width, (ny - last.y) * rect.height) >= 1.8) {
+            pts.push({ x: nx, y: ny });
+          }
+        }
+        scheduleOverlayDraw();
+        return;
+      }
+      if (state.isErasing) {
+        e.preventDefault();
+        const { x, y, rect } = getPointerPosOnCanvas(e);
+        const nx = Math.max(0, Math.min(1, x / rect.width));
+        const ny = Math.max(0, Math.min(1, y / rect.height));
+        eraseStrokesAt(nx, ny, rect);
+        return;
+      }
       if (!state.draggingId) return;
       e.preventDefault();
       const item = state.freeItems.find((it) => it.id === state.draggingId);
@@ -2886,6 +3278,18 @@
     }
 
     function onPointerUp() {
+      if (state.activeStroke) {
+        const p = state.currentPage;
+        pushDrawHistory(p);
+        if (!state.drawings[p]) state.drawings[p] = [];
+        state.drawings[p].push(state.activeStroke);
+        state.activeStroke = null;
+        updateDrawUI();
+        drawOverlay();
+      }
+      if (state.isErasing) {
+        state.isErasing = false;
+      }
       if (state.draggingId) {
         state.draggingId = null;
         overlayCanvas.classList.remove("dragging");
@@ -3586,6 +3990,28 @@
             }
           }
 
+          // 0. Draw & Highlight Strokes (rendered crisp at high-res PNG overlay)
+          const pageStrokes = state.drawings[pageNum];
+          if (pageStrokes && pageStrokes.length > 0) {
+            const dpiScale = Math.min(3, Math.max(2, Math.floor(2400 / Math.max(1, width, height))));
+            const dCanvas = document.createElement("canvas");
+            dCanvas.width = Math.max(1, Math.round(width * dpiScale));
+            dCanvas.height = Math.max(1, Math.round(height * dpiScale));
+            const dCtx = dCanvas.getContext("2d");
+            dCtx.clearRect(0, 0, dCanvas.width, dCanvas.height);
+            for (const st of pageStrokes) {
+              drawStrokeOnCtx(dCtx, st, width, height, dpiScale);
+            }
+            const dBlob = await new Promise((resolve) => dCanvas.toBlob(resolve, "image/png"));
+            dCanvas.width = 0;
+            dCanvas.height = 0;
+            if (dBlob) {
+              const dBytes = new Uint8Array(await dBlob.arrayBuffer());
+              const dImg = await pdfDoc.embedPng(dBytes);
+              page.drawImage(dImg, { x: 0, y: 0, width, height });
+            }
+          }
+
           // 2. Free Text & Image Items
           const pageItems = getVisibleFreeItems(pageNum);
           for (const item of pageItems) {
@@ -3693,6 +4119,10 @@
         document.getElementById(btn.dataset.tool).classList.add("active");
         if (btn.dataset.tool === "toolEdit" && state.pdfJsDoc) {
           renderCurrentPage();
+        } else if (btn.dataset.tool === "toolImg2Pdf" && i2pState.items.length) {
+          renderI2pPreview();
+        } else if (btn.dataset.tool === "toolMerge" && mergeState.files.length) {
+          renderMergePreview();
         }
       });
     });
@@ -3763,7 +4193,7 @@
       }
     }
 
-    function setupMarginControls(chkId, panelId, sliderId, valId, presetClass) {
+    function setupMarginControls(chkId, panelId, sliderId, valId, presetClass, onChangeCb) {
       const chk = document.getElementById(chkId);
       const panel = document.getElementById(panelId);
       const slider = document.getElementById(sliderId);
@@ -3771,20 +4201,23 @@
 
       chk.addEventListener("change", () => {
         panel.style.display = chk.checked ? "block" : "none";
+        if (onChangeCb) onChangeCb();
       });
       slider.addEventListener("input", () => {
         valTag.textContent = `${slider.value} pt`;
+        if (onChangeCb) onChangeCb();
       });
       document.querySelectorAll("." + presetClass).forEach((btn) => {
         btn.addEventListener("click", () => {
           slider.value = btn.dataset.val;
           valTag.textContent = `${slider.value} pt`;
+          if (onChangeCb) onChangeCb();
         });
       });
     }
 
-    setupMarginControls("i2pMarginEnabled", "i2pMarginPanel", "i2pMarginSize", "i2pMarginVal", "i2p-m-preset");
-    setupMarginControls("mergeMarginEnabled", "mergeMarginPanel", "mergeMarginSize", "mergeMarginVal", "merge-m-preset");
+    setupMarginControls("i2pMarginEnabled", "i2pMarginPanel", "i2pMarginSize", "i2pMarginVal", "i2p-m-preset", () => renderI2pPreview());
+    setupMarginControls("mergeMarginEnabled", "mergeMarginPanel", "mergeMarginSize", "mergeMarginVal", "merge-m-preset", () => scheduleMergePreview());
     setupMarginControls("orgMarginEnabled", "orgMarginPanel", "orgMarginSize", "orgMarginVal", "org-m-preset");
 
     // =========================================================================
@@ -3809,6 +4242,7 @@
         document.querySelectorAll("#i2pPageSizeGroup button").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         i2pState.pageSize = btn.dataset.val;
+        renderI2pPreview();
       });
     });
 
@@ -3917,7 +4351,10 @@
       const hasItems = i2pState.items.length > 0;
       i2pClearAllBtn.style.display = hasItems ? "inline-block" : "none";
       i2pConvertBtn.disabled = !hasItems;
-      if (!hasItems) return;
+      if (!hasItems) {
+        renderI2pPreview();
+        return;
+      }
 
       i2pState.items.forEach((item, idx) => {
         const row = document.createElement("div");
@@ -3962,6 +4399,7 @@
         };
         i2pList.appendChild(row);
       });
+      renderI2pPreview();
     }
 
     // ---- Interactive Crop & Perspective Modal ----
@@ -4648,23 +5086,30 @@
         mergeFileList.appendChild(row);
       });
 
-      // 2. Populate Quick Insert dropdowns
+      // 2. Populate Quick Insert & Add Block dropdowns
+      const mergeAddPdfSelect = document.getElementById("mergeAddPdfSelect");
       const prevBase = insBasePdf.value;
       const prevIns = insInsertPdf.value;
+      const prevAdd = mergeAddPdfSelect.value;
       insBasePdf.innerHTML = "";
       insInsertPdf.innerHTML = "";
+      mergeAddPdfSelect.innerHTML = "";
       mergeState.files.forEach((f, idx) => {
         const label = `PDF ${idx + 1}: ${f.name} (${f.pageCount}p)`;
-        const o1 = new Option(label, String(f.id));
-        const o2 = new Option(label, String(f.id));
-        insBasePdf.add(o1);
-        insInsertPdf.add(o2);
+        insBasePdf.add(new Option(label, String(f.id)));
+        insInsertPdf.add(new Option(label, String(f.id)));
+        mergeAddPdfSelect.add(new Option(label, String(f.id)));
       });
       if (mergeState.files.some((f) => String(f.id) === prevBase)) insBasePdf.value = prevBase;
       if (mergeState.files.some((f) => String(f.id) === prevIns)) {
         insInsertPdf.value = prevIns;
       } else if (mergeState.files.length >= 2) {
         insInsertPdf.value = String(mergeState.files[1].id);
+      }
+      if (mergeState.files.some((f) => String(f.id) === prevAdd)) {
+        mergeAddPdfSelect.value = prevAdd;
+      } else if (mergeState.files.length >= 1) {
+        mergeAddPdfSelect.value = String(mergeState.files[mergeState.files.length - 1].id);
       }
 
       // 3. Render Merge Sequence Blocks
@@ -4684,26 +5129,39 @@
 
         const row = document.createElement("div");
         row.className = "merge-block-item";
+        const optionsHtml = mergeState.files.map((mf, mi) =>
+          `<option value="${mf.id}" ${mf.id === blk.fileId ? "selected" : ""}>PDF ${mi + 1}: ${escapeHtml(mf.name)} (${mf.pageCount}p)</option>`
+        ).join("");
         row.innerHTML = `
           <div style="display:flex; align-items:center; gap:6px; min-width:0; flex:1;">
-            <span class="pdf-tag">PDF ${fIdx + 1}</span>
-            <span class="file-name" style="font-size:0.8rem;">${escapeHtml(f.name)}</span>
+            <select class="block-pdf-select" aria-label="Block PDF">${optionsHtml}</select>
           </div>
           <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
             <input type="text" class="block-range-input" value="${escapeHtml(blk.rangeStr)}" placeholder="all or 1-3" />
-            <span class="val-tag" style="min-width:46px; text-align:right;">${resolved.length} pg</span>
+            <span class="val-tag" style="min-width:44px; text-align:right;">${resolved.length} pg</span>
             <button type="button" class="btn-sm" data-act="up" ${idx === 0 ? "disabled" : ""}>↑</button>
             <button type="button" class="btn-sm" data-act="down" ${idx === mergeState.blocks.length - 1 ? "disabled" : ""}>↓</button>
             <button type="button" class="btn-sm danger" data-act="del">✕</button>
           </div>
         `;
+        const pdfSel = row.querySelector(".block-pdf-select");
         const inp = row.querySelector(".block-range-input");
         const pgTag = row.querySelector(".val-tag");
-        inp.addEventListener("input", () => {
-          blk.rangeStr = inp.value;
-          const cnt = parsePageRangeOrdered(blk.rangeStr, f.pageCount).length;
+        pdfSel.addEventListener("change", () => {
+          blk.fileId = parseInt(pdfSel.value, 10);
+          const nf = mergeState.files.find((x) => x.id === blk.fileId);
+          const cnt = nf ? parsePageRangeOrdered(blk.rangeStr, nf.pageCount).length : 0;
           pgTag.textContent = `${cnt} pg`;
           updateMergeTotalCount();
+          scheduleMergePreview();
+        });
+        inp.addEventListener("input", () => {
+          blk.rangeStr = inp.value;
+          const curF = mergeState.files.find((x) => x.id === blk.fileId);
+          const cnt = curF ? parsePageRangeOrdered(blk.rangeStr, curF.pageCount).length : 0;
+          pgTag.textContent = `${cnt} pg`;
+          updateMergeTotalCount();
+          scheduleMergePreview();
         });
         row.querySelector('[data-act="up"]').onclick = () => {
           if (idx > 0) {
@@ -4726,6 +5184,7 @@
 
       mergeTotalPagesTag.textContent = `${totalPages} page${totalPages !== 1 ? "s" : ""}`;
       mergeDownloadBtn.disabled = totalPages === 0;
+      scheduleMergePreview();
     }
 
     function updateMergeTotalCount() {
@@ -4740,13 +5199,15 @@
 
     document.getElementById("mergeAddBlockBtn").addEventListener("click", () => {
       if (!mergeState.files.length) return;
-      const targetId = parseInt(insInsertPdf.value || mergeState.files[0].id, 10);
+      const selVal = document.getElementById("mergeAddPdfSelect").value;
+      const targetId = parseInt(selVal || mergeState.files[0].id, 10);
       mergeState.blocks.push({
         id: mergeState.nextBlockId++,
         fileId: targetId,
         rangeStr: "all"
       });
       renderMergeBlocks();
+      showToast("Block added!");
     });
 
     document.getElementById("applyInsertBtn").addEventListener("click", () => {
@@ -5134,6 +5595,380 @@
         orgDownloadBtn.innerHTML = origLabel;
       }
     });
+
+    // =========================================================================
+    // DRAW & HIGHLIGHT UI CONTROLS (INSIDE EDIT / MARK)
+    // =========================================================================
+    const drawSizeSlider = document.getElementById("drawSize");
+    const drawSizeVal = document.getElementById("drawSizeVal");
+    const drawOpacitySlider = document.getElementById("drawOpacity");
+    const drawOpacityVal = document.getElementById("drawOpacityVal");
+    const drawColorPicker = document.getElementById("drawColorPicker");
+    const drawColorHex = document.getElementById("drawColorHex");
+    const drawPageCountTag = document.getElementById("drawPageCountTag");
+    const drawUndoBtn = document.getElementById("drawUndoBtn");
+    const drawClearPageBtn = document.getElementById("drawClearPageBtn");
+
+    function updateDrawUI() {
+      const p = state.currentPage;
+      const cnt = (state.drawings[p] || []).length;
+      const histCnt = (state.drawHistory[p] || []).length;
+      drawPageCountTag.textContent = `${cnt} mark${cnt !== 1 ? "s" : ""} on Page ${p}`;
+      drawUndoBtn.disabled = histCnt === 0;
+      drawClearPageBtn.disabled = cnt === 0;
+    }
+
+    document.querySelectorAll("#drawTouchModeGroup button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#drawTouchModeGroup button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.drawTouchMode = btn.dataset.val;
+        updateOverlayCursorMode();
+      });
+    });
+
+    document.querySelectorAll("#drawToolGroup .draw-tool-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#drawToolGroup .draw-tool-btn").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.drawTool = btn.dataset.tool;
+
+        // Smart sensible defaults when switching between Highlight and Pen/Line/Box
+        if (state.drawTool === "highlight") {
+          state.drawSize = 18;
+          state.drawOpacity = 40;
+          if (state.drawColor === "#000000") {
+            state.drawColor = "#facc15";
+            drawColorPicker.value = "#facc15";
+            drawColorHex.textContent = "#FACC15";
+            document.querySelectorAll("#drawColorRow .color-swatch").forEach((b) => {
+              b.classList.toggle("active", b.dataset.color === "#facc15");
+            });
+          }
+        } else if (state.drawTool === "pen" || state.drawTool === "line" || state.drawTool === "box") {
+          if (state.drawSize > 10) state.drawSize = 3;
+          if (state.drawOpacity < 80) state.drawOpacity = 100;
+          if (state.drawColor === "#facc15") {
+            state.drawColor = "#f43f5e";
+            drawColorPicker.value = "#f43f5e";
+            drawColorHex.textContent = "#F43F5E";
+            document.querySelectorAll("#drawColorRow .color-swatch").forEach((b) => {
+              b.classList.toggle("active", b.dataset.color === "#f43f5e");
+            });
+          }
+        }
+        drawSizeSlider.value = state.drawSize;
+        drawSizeVal.textContent = `${state.drawSize} pt`;
+        drawOpacitySlider.value = state.drawOpacity;
+        drawOpacityVal.textContent = `${state.drawOpacity}%`;
+        updateOverlayCursorMode();
+      });
+    });
+
+    drawSizeSlider.addEventListener("input", (e) => {
+      state.drawSize = parseInt(e.target.value, 10);
+      drawSizeVal.textContent = `${state.drawSize} pt`;
+    });
+
+    drawOpacitySlider.addEventListener("input", (e) => {
+      state.drawOpacity = parseInt(e.target.value, 10);
+      drawOpacityVal.textContent = `${state.drawOpacity}%`;
+    });
+
+    document.querySelectorAll("#drawColorRow .color-swatch").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#drawColorRow .color-swatch").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.drawColor = btn.dataset.color;
+        drawColorPicker.value = state.drawColor;
+        drawColorHex.textContent = state.drawColor.toUpperCase();
+      });
+    });
+
+    drawColorPicker.addEventListener("input", (e) => {
+      document.querySelectorAll("#drawColorRow .color-swatch").forEach((b) => b.classList.remove("active"));
+      state.drawColor = e.target.value;
+      drawColorHex.textContent = state.drawColor.toUpperCase();
+    });
+
+    drawUndoBtn.addEventListener("click", () => {
+      const p = state.currentPage;
+      const hist = state.drawHistory[p];
+      if (!hist || !hist.length) return;
+      state.drawings[p] = hist.pop();
+      updateDrawUI();
+      drawOverlay();
+      showToast("Undone");
+    });
+
+    drawClearPageBtn.addEventListener("click", () => {
+      const p = state.currentPage;
+      if (!(state.drawings[p] || []).length) return;
+      pushDrawHistory(p);
+      state.drawings[p] = [];
+      updateDrawUI();
+      drawOverlay();
+      showToast(`Cleared marks on Page ${p}`);
+    });
+
+    // =========================================================================
+    // IMAGE TO PDF — FINAL LIVE PREVIEW
+    // =========================================================================
+    const i2pPreviewCanvas = document.getElementById("i2pPreviewCanvas");
+    const i2pEmptyPreview = document.getElementById("i2pEmptyPreview");
+    const i2pPrevPage = document.getElementById("i2pPrevPage");
+    const i2pNextPage = document.getElementById("i2pNextPage");
+    const i2pJumpInput = document.getElementById("i2pJumpInput");
+    const i2pTotalLabel = document.getElementById("i2pTotalLabel");
+    const i2pPreviewInfo = document.getElementById("i2pPreviewInfo");
+    const i2pPreviewMarginInfo = document.getElementById("i2pPreviewMarginInfo");
+    let i2pCurrentPage = 1;
+
+    function renderI2pPreview() {
+      const total = i2pState.items.length;
+      if (total === 0) {
+        i2pCurrentPage = 1;
+        i2pEmptyPreview.style.display = "block";
+        i2pPreviewCanvas.style.display = "none";
+        i2pPrevPage.disabled = true;
+        i2pNextPage.disabled = true;
+        i2pJumpInput.disabled = true;
+        i2pJumpInput.value = "";
+        i2pTotalLabel.textContent = "/ —";
+        i2pPreviewInfo.textContent = "Page: —";
+        i2pPreviewMarginInfo.textContent = "White margin: Off";
+        return;
+      }
+
+      i2pCurrentPage = Math.max(1, Math.min(total, i2pCurrentPage));
+      i2pEmptyPreview.style.display = "none";
+      i2pPreviewCanvas.style.display = "block";
+      i2pPrevPage.disabled = i2pCurrentPage <= 1;
+      i2pNextPage.disabled = i2pCurrentPage >= total;
+      i2pJumpInput.disabled = false;
+      i2pJumpInput.max = total;
+      i2pJumpInput.value = i2pCurrentPage;
+      i2pTotalLabel.textContent = `/ ${total}`;
+
+      const item = i2pState.items[i2pCurrentPage - 1];
+      const iw = item.workCanvas.width;
+      const ih = item.workCanvas.height;
+      const marginPt = i2pMarginEnabled.checked ? parseInt(i2pMarginSize.value, 10) : 0;
+
+      let pageW, pageH, drawW, drawH, drawX, drawY;
+      if (i2pState.pageSize === "a4") {
+        const isLandscape = iw > ih;
+        pageW = isLandscape ? 841.89 : 595.28;
+        pageH = isLandscape ? 595.28 : 841.89;
+        const availW = Math.max(20, pageW - 2 * marginPt);
+        const availH = Math.max(20, pageH - 2 * marginPt);
+        const s = Math.min(availW / iw, availH / ih);
+        drawW = iw * s;
+        drawH = ih * s;
+        drawX = (pageW - drawW) / 2;
+        drawY = (pageH - drawH) / 2;
+      } else {
+        const targetW = 595.28;
+        const s = targetW / iw;
+        drawW = iw * s;
+        drawH = ih * s;
+        pageW = drawW + 2 * marginPt;
+        pageH = drawH + 2 * marginPt;
+        drawX = marginPt;
+        drawY = marginPt;
+      }
+
+      const wrap = document.getElementById("i2pCanvasWrap");
+      const maxW = Math.min(Math.max(220, wrap.clientWidth - 22), Math.max(220, document.documentElement.clientWidth - 76));
+      const scale = Math.min(1.3, maxW / pageW);
+      const cssW = Math.floor(pageW * scale);
+      const cssH = Math.floor(pageH * scale);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+      i2pPreviewCanvas.width = Math.max(1, Math.floor(cssW * dpr));
+      i2pPreviewCanvas.height = Math.max(1, Math.floor(cssH * dpr));
+      i2pPreviewCanvas.style.width = `${cssW}px`;
+      i2pPreviewCanvas.style.height = `${cssH}px`;
+
+      const ctx = i2pPreviewCanvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cssW, cssH);
+      ctx.drawImage(item.workCanvas, drawX * scale, drawY * scale, drawW * scale, drawH * scale);
+
+      i2pPreviewInfo.textContent = `Page ${i2pCurrentPage}: ${Math.round(pageW)} × ${Math.round(pageH)} pt (${item.name})`;
+      i2pPreviewMarginInfo.textContent = marginPt > 0 ? `White margin: ${marginPt} pt (all sides)` : "White margin: Off";
+    }
+
+    i2pPrevPage.addEventListener("click", () => {
+      if (i2pCurrentPage > 1) { i2pCurrentPage--; renderI2pPreview(); }
+    });
+    i2pNextPage.addEventListener("click", () => {
+      if (i2pCurrentPage < i2pState.items.length) { i2pCurrentPage++; renderI2pPreview(); }
+    });
+    function jumpI2pPage(val) {
+      const total = i2pState.items.length;
+      if (!total) return;
+      const p = parseInt(val, 10);
+      if (isNaN(p)) { i2pJumpInput.value = i2pCurrentPage; return; }
+      i2pCurrentPage = Math.max(1, Math.min(total, p));
+      renderI2pPreview();
+    }
+    i2pJumpInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); jumpI2pPage(i2pJumpInput.value); i2pJumpInput.blur(); }
+    });
+    i2pJumpInput.addEventListener("change", () => jumpI2pPage(i2pJumpInput.value));
+    i2pJumpInput.addEventListener("blur", () => jumpI2pPage(i2pJumpInput.value));
+
+    // =========================================================================
+    // MERGE PDF — FINAL LIVE PREVIEW
+    // =========================================================================
+    const mergePreviewCanvas = document.getElementById("mergePreviewCanvas");
+    const mergeEmptyPreview = document.getElementById("mergeEmptyPreview");
+    const mergePrevPage = document.getElementById("mergePrevPage");
+    const mergeNextPage = document.getElementById("mergeNextPage");
+    const mergeJumpInput = document.getElementById("mergeJumpInput");
+    const mergeTotalLabel = document.getElementById("mergeTotalLabel");
+    const mergePreviewSource = document.getElementById("mergePreviewSource");
+    const mergePreviewMarginInfo = document.getElementById("mergePreviewMarginInfo");
+
+    let mergeCurrentPage = 1;
+    let mergePreviewGen = 0;
+    let mergeActiveRenderTask = null;
+    let mergePreviewTimer = null;
+    const mergeJsDocCache = {};
+
+    function getMergeSequenceTasks() {
+      const tasks = [];
+      for (const blk of mergeState.blocks) {
+        const fIdx = mergeState.files.findIndex((x) => x.id === blk.fileId);
+        const f = mergeState.files[fIdx];
+        if (!f) continue;
+        const pages = parsePageRangeOrdered(blk.rangeStr, f.pageCount);
+        for (const p of pages) {
+          tasks.push({ file: f, fileIndex: fIdx + 1, pageNum: p });
+        }
+      }
+      return tasks;
+    }
+
+    function scheduleMergePreview() {
+      clearTimeout(mergePreviewTimer);
+      mergePreviewTimer = setTimeout(() => renderMergePreview(), 120);
+    }
+
+    async function renderMergePreview() {
+      const tasks = getMergeSequenceTasks();
+      const total = tasks.length;
+      if (total === 0) {
+        mergeCurrentPage = 1;
+        mergeEmptyPreview.style.display = "block";
+        mergePreviewCanvas.style.display = "none";
+        mergePrevPage.disabled = true;
+        mergeNextPage.disabled = true;
+        mergeJumpInput.disabled = true;
+        mergeJumpInput.value = "";
+        mergeTotalLabel.textContent = "/ —";
+        mergePreviewSource.textContent = "Source: —";
+        mergePreviewMarginInfo.textContent = "White margin: Off";
+        return;
+      }
+
+      mergeCurrentPage = Math.max(1, Math.min(total, mergeCurrentPage));
+      mergeEmptyPreview.style.display = "none";
+      mergePreviewCanvas.style.display = "block";
+      mergePrevPage.disabled = mergeCurrentPage <= 1;
+      mergeNextPage.disabled = mergeCurrentPage >= total;
+      mergeJumpInput.disabled = false;
+      mergeJumpInput.max = total;
+      mergeJumpInput.value = mergeCurrentPage;
+      mergeTotalLabel.textContent = `/ ${total}`;
+
+      const gen = ++mergePreviewGen;
+      if (mergeActiveRenderTask) {
+        try { mergeActiveRenderTask.cancel(); } catch {}
+        mergeActiveRenderTask = null;
+      }
+
+      const task = tasks[mergeCurrentPage - 1];
+      const marginPt = mergeMarginEnabled.checked ? parseInt(mergeMarginSize.value, 10) : 0;
+
+      try {
+        if (!mergeJsDocCache[task.file.id]) {
+          mergeJsDocCache[task.file.id] = await pdfjsLib.getDocument({ data: task.file.bytes.slice() }).promise;
+        }
+        if (gen !== mergePreviewGen) return;
+
+        const jsDoc = mergeJsDocCache[task.file.id];
+        const page = await jsDoc.getPage(task.pageNum);
+        if (gen !== mergePreviewGen) { try { page.cleanup(); } catch {} return; }
+
+        const baseVp = page.getViewport({ scale: 1.0 });
+        const totalW = baseVp.width + 2 * marginPt;
+        const totalH = baseVp.height + 2 * marginPt;
+
+        const wrap = document.getElementById("mergeCanvasWrap");
+        const maxW = Math.min(Math.max(220, wrap.clientWidth - 22), Math.max(220, document.documentElement.clientWidth - 76));
+        const scale = Math.min(1.4, maxW / totalW);
+        const cssW = Math.floor(totalW * scale);
+        const cssH = Math.floor(totalH * scale);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+        mergePreviewCanvas.width = Math.max(1, Math.floor(cssW * dpr));
+        mergePreviewCanvas.height = Math.max(1, Math.floor(cssH * dpr));
+        mergePreviewCanvas.style.width = `${cssW}px`;
+        mergePreviewCanvas.style.height = `${cssH}px`;
+
+        const ctx = mergePreviewCanvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        // Render PDF page shifted by white margin
+        const vp = page.getViewport({ scale });
+        ctx.save();
+        ctx.translate(marginPt * scale, marginPt * scale);
+        const rTask = page.render({ canvasContext: ctx, viewport: vp });
+        mergeActiveRenderTask = rTask;
+        try {
+          await rTask.promise;
+        } catch (err) {
+          if (err && err.name === "RenderingCancelledException") return;
+          throw err;
+        } finally {
+          if (mergeActiveRenderTask === rTask) mergeActiveRenderTask = null;
+        }
+        ctx.restore();
+        try { page.cleanup(); } catch {}
+
+        if (gen !== mergePreviewGen) return;
+        mergePreviewSource.textContent = `Source: PDF ${task.fileIndex} — Page ${task.pageNum} (${task.file.name})`;
+        mergePreviewMarginInfo.textContent = marginPt > 0 ? `White margin: ${marginPt} pt (all sides)` : "White margin: Off";
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    mergePrevPage.addEventListener("click", () => {
+      if (mergeCurrentPage > 1) { mergeCurrentPage--; renderMergePreview(); }
+    });
+    mergeNextPage.addEventListener("click", () => {
+      const total = getMergeSequenceTasks().length;
+      if (mergeCurrentPage < total) { mergeCurrentPage++; renderMergePreview(); }
+    });
+    function jumpMergePage(val) {
+      const total = getMergeSequenceTasks().length;
+      if (!total) return;
+      const p = parseInt(val, 10);
+      if (isNaN(p)) { mergeJumpInput.value = mergeCurrentPage; return; }
+      mergeCurrentPage = Math.max(1, Math.min(total, p));
+      renderMergePreview();
+    }
+    mergeJumpInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); jumpMergePage(mergeJumpInput.value); mergeJumpInput.blur(); }
+    });
+    mergeJumpInput.addEventListener("change", () => jumpMergePage(mergeJumpInput.value));
+    mergeJumpInput.addEventListener("blur", () => jumpMergePage(mergeJumpInput.value));
 
   </script>
 
