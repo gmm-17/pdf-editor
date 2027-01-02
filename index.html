@@ -1471,6 +1471,127 @@
       display: block;
     }
 
+    /* ===== VERTICAL CONTINUOUS SCROLL PREVIEW + AUTO-FADE 1/n PILL ===== */
+    .canvas-wrap.vscroll-active {
+      display: block;
+      max-height: 76vh;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px 10px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .vscroll-host {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+    }
+
+    .canvas-wrap.vscroll-active .vscroll-host {
+      display: flex;
+    }
+
+    .vscroll-page-wrap {
+      position: relative;
+      display: inline-block;
+      background: #ffffff;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+      line-height: 0;
+      user-select: none;
+      max-width: 100%;
+      flex-shrink: 0;
+    }
+
+    .vscroll-page-wrap.current-pg {
+      outline: 2px solid rgba(59, 130, 246, 0.65);
+      outline-offset: 2px;
+    }
+
+    .vscroll-page-wrap canvas.vscroll-pdf {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .vscroll-page-wrap canvas.vscroll-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      cursor: default;
+      touch-action: pan-y;
+    }
+
+    .vscroll-page-wrap canvas.vscroll-overlay.placing {
+      cursor: crosshair;
+    }
+    .vscroll-page-wrap canvas.vscroll-overlay.dragging {
+      cursor: grabbing;
+      touch-action: none;
+    }
+    .vscroll-page-wrap canvas.vscroll-overlay.drawing {
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .vscroll-page-wrap canvas.vscroll-overlay.erasing {
+      cursor: cell;
+      touch-action: none;
+    }
+
+    .scroll-page-pill {
+      position: sticky;
+      top: 10px;
+      float: right;
+      margin-bottom: -30px;
+      z-index: 35;
+      background: rgba(15, 23, 42, 0.92);
+      color: #f8fafc;
+      border: 1px solid rgba(96, 165, 250, 0.55);
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateX(8px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+    }
+
+    .scroll-page-pill.visible {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .org-thumb-box {
+      cursor: pointer;
+    }
+
+    .org-thumb-box:hover {
+      outline: 2px solid var(--accent);
+    }
+
+    .org-crop-badge {
+      position: absolute;
+      bottom: 4px;
+      right: 4px;
+      background: rgba(16, 185, 129, 0.92);
+      color: #fff;
+      font-size: 0.64rem;
+      font-weight: 800;
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+
+    @media (min-width: 720px) {
+      .org-toolbar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
   </style>
 </head>
 <body>
@@ -1846,8 +1967,9 @@
     <!-- Right Live Preview Panel -->
     <section class="card preview-panel">
       <div class="preview-header">
-        <div class="card-title" style="margin:0;">Live Preview (Drag text to move)</div>
+        <div class="card-title" style="margin:0;">Live Preview</div>
         <div class="page-nav">
+          <button type="button" id="editScrollToggleBtn" class="btn-sm active" title="Toggle Continuous Vertical Scroll / Single Page">↕ Scroll</button>
           <button type="button" id="prevPage" disabled title="Previous Page">◀</button>
           <div class="page-jump-wrap" title="Type page number to jump">
             <input type="number" id="pageJumpInput" class="page-jump-input" min="1" placeholder="—" disabled aria-label="Jump to page" />
@@ -1858,6 +1980,7 @@
       </div>
 
       <div class="canvas-wrap" id="canvasWrap">
+        <div class="scroll-page-pill" id="editScrollPill">1 / 1</div>
         <div class="empty-preview" id="emptyPreview">
           Upload a PDF file to see the live preview here.<br />
           Add margin headers, free text boxes on any page, or semi-transparent watermarks.
@@ -1866,6 +1989,7 @@
           <canvas id="pdfCanvas"></canvas>
           <canvas id="overlayCanvas"></canvas>
         </div>
+        <div class="vscroll-host" id="editVScrollHost"></div>
       </div>
 
       <div class="margin-status">
@@ -2107,96 +2231,136 @@
 
   <!-- ================= TOOL 4: ORGANIZE PAGES ================= -->
   <div class="tool-section" id="toolOrganize">
-    <div class="tool-container">
-      <div class="card">
-        <div class="card-title">
-          <span>1. Select PDF to Organize</span>
-          <div style="display:flex; gap:6px;">
-            <button type="button" class="btn-sm" id="orgUndoBtn" style="display:none;">↶ Undo</button>
-            <button type="button" class="btn-sm danger" id="orgResetBtn" style="display:none;">Reset</button>
-          </div>
-        </div>
-        <label class="upload-zone" id="orgDropZone">
-          <input type="file" id="orgFileInput" accept="application/pdf,.pdf" />
-          <div class="upload-icon">📑</div>
-          <div class="upload-text">Tap to choose PDF to Organize</div>
-          <div class="upload-sub">Rotate pages, delete by range, or move pages before/after any page</div>
-        </label>
-        <div class="file-info" id="orgFileInfo">
-          <span class="file-name" id="orgFileName">No file</span>
-          <span class="val-tag" id="orgPageCountBadge">0 pages</span>
-        </div>
-      </div>
-
-      <div class="card" id="orgWorkspaceCard" style="display:none;">
-        <div class="card-title">2. Quick Range Actions</div>
-        <div class="org-toolbar">
-          <!-- Rotate -->
-          <div class="org-action-box">
-            <div class="org-action-title">↻ Rotate Pages</div>
-            <input type="text" id="orgRotRange" placeholder="e.g. 1, 3-5 or all" />
+    <div class="tool-split-container">
+      <div class="controls-col" style="display:flex; flex-direction:column; gap:12px;">
+        <div class="card">
+          <div class="card-title">
+            <span>1. Select PDF to Organize</span>
             <div style="display:flex; gap:6px;">
-              <button type="button" class="btn-sm" id="orgRotLeftBtn" style="flex:1;">↺ -90°</button>
-              <button type="button" class="btn-sm" id="orgRotRightBtn" style="flex:1;">↻ +90°</button>
-              <button type="button" class="btn-sm" id="orgRot180Btn" style="flex:1;">180°</button>
+              <button type="button" class="btn-sm" id="orgUndoBtn" style="display:none;">↶ Undo</button>
+              <button type="button" class="btn-sm danger" id="orgResetBtn" style="display:none;">Reset</button>
             </div>
           </div>
-
-          <!-- Delete -->
-          <div class="org-action-box">
-            <div class="org-action-title">🗑 Delete Pages</div>
-            <input type="text" id="orgDelRange" placeholder="e.g. 2, 5-8" />
-            <button type="button" class="btn-sm danger" id="orgDelBtn" style="width:100%; padding:8px;">Delete Selected Range</button>
-          </div>
-
-          <!-- Move Before / After -->
-          <div class="org-action-box">
-            <div class="org-action-title">⇄ Move Pages Before / After</div>
-            <input type="text" id="orgMoveRange" placeholder="Pages to move (e.g. 4-6)" />
-            <div style="display:flex; gap:6px; align-items:center;">
-              <select id="orgMovePos" style="flex:1; padding:7px 8px; font-size:0.84rem;">
-                <option value="before">Before Page</option>
-                <option value="after">After Page</option>
-              </select>
-              <input type="text" id="orgMoveTarget" inputmode="numeric" placeholder="#" style="width:62px; padding:7px 8px; font-size:0.84rem; text-align:center;" />
-            </div>
-            <button type="button" class="btn-sm" id="orgMoveBtn" style="background:var(--accent); border-color:var(--accent); color:#fff; padding:8px;">Move Pages</button>
-          </div>
-        </div>
-
-        <div class="divider"></div>
-        <div class="card-title">
-          <span>3. Page Preview Grid (Current Order)</span>
-          <span class="val-tag" id="orgActiveCount">0 pages</span>
-        </div>
-        <div class="org-grid" id="orgGrid"></div>
-
-        <div class="divider"></div>
-        <div class="control-group">
-          <label class="switch-row">
-            <div>
-              <span>Add White Margin (All 4 Sides)</span>
-              <small>Adds uniform white border around every page</small>
-            </div>
-            <input type="checkbox" id="orgMarginEnabled" />
+          <label class="upload-zone" id="orgDropZone">
+            <input type="file" id="orgFileInput" accept="application/pdf,.pdf" />
+            <div class="upload-icon">📑</div>
+            <div class="upload-text">Tap to choose PDF to Organize</div>
+            <div class="upload-sub">Crop (Individual / Range), Rotate, Delete, or Move pages</div>
           </label>
-          <div class="margin-panel" id="orgMarginPanel" style="display:none;">
-            <label class="field-label" for="orgMarginSize">Margin Thickness <span class="val-tag" id="orgMarginVal">36 pt</span></label>
-            <input type="range" id="orgMarginSize" min="8" max="100" step="2" value="36" />
-            <div class="preset-pills">
-              <button type="button" class="btn-sm org-m-preset" data-val="18">Thin (18 pt)</button>
-              <button type="button" class="btn-sm org-m-preset" data-val="36">Medium (36 pt)</button>
-              <button type="button" class="btn-sm org-m-preset" data-val="60">Wide (60 pt)</button>
-              <button type="button" class="btn-sm org-m-preset" data-val="84">Extra (84 pt)</button>
-            </div>
+          <div class="file-info" id="orgFileInfo">
+            <span class="file-name" id="orgFileName">No file</span>
+            <span class="val-tag" id="orgPageCountBadge">0 pages</span>
           </div>
         </div>
 
-        <div class="divider"></div>
-        <button type="button" class="btn-primary btn-success" id="orgDownloadBtn" disabled>
-          ⬇ Save &amp; Download Organized PDF
-        </button>
+        <div class="card" id="orgWorkspaceCard" style="display:none;">
+          <div class="card-title">2. Quick Range Actions</div>
+          <div class="org-toolbar">
+            <!-- Crop Range -->
+            <div class="org-action-box">
+              <div class="org-action-title">✂️ Crop Pages (Range)</div>
+              <input type="text" id="orgCropRange" placeholder="e.g. 1, 3-5 or all" />
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn-sm" id="orgCropRangeBtn" style="flex:1; background:var(--accent); border-color:var(--accent); color:#fff; padding:7px;">✂️ Crop Range</button>
+                <button type="button" class="btn-sm danger" id="orgClearCropBtn" title="Remove crop from range">Reset</button>
+              </div>
+            </div>
+
+            <!-- Rotate -->
+            <div class="org-action-box">
+              <div class="org-action-title">↻ Rotate Pages</div>
+              <input type="text" id="orgRotRange" placeholder="e.g. 1, 3-5 or all" />
+              <div style="display:flex; gap:6px;">
+                <button type="button" class="btn-sm" id="orgRotLeftBtn" style="flex:1;">↺ -90°</button>
+                <button type="button" class="btn-sm" id="orgRotRightBtn" style="flex:1;">↻ +90°</button>
+                <button type="button" class="btn-sm" id="orgRot180Btn" style="flex:1;">180°</button>
+              </div>
+            </div>
+
+            <!-- Delete -->
+            <div class="org-action-box">
+              <div class="org-action-title">🗑 Delete Pages</div>
+              <input type="text" id="orgDelRange" placeholder="e.g. 2, 5-8" />
+              <button type="button" class="btn-sm danger" id="orgDelBtn" style="width:100%; padding:8px;">Delete Selected Range</button>
+            </div>
+
+            <!-- Move Before / After -->
+            <div class="org-action-box">
+              <div class="org-action-title">⇄ Move Pages Before / After</div>
+              <input type="text" id="orgMoveRange" placeholder="Pages to move (e.g. 4-6)" />
+              <div style="display:flex; gap:6px; align-items:center;">
+                <select id="orgMovePos" style="flex:1; padding:7px 8px; font-size:0.84rem;">
+                  <option value="before">Before Page</option>
+                  <option value="after">After Page</option>
+                </select>
+                <input type="text" id="orgMoveTarget" inputmode="numeric" placeholder="#" style="width:62px; padding:7px 8px; font-size:0.84rem; text-align:center;" />
+              </div>
+              <button type="button" class="btn-sm" id="orgMoveBtn" style="background:var(--accent); border-color:var(--accent); color:#fff; padding:8px;">Move Pages</button>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="card-title">
+            <span>3. Page Grid (Tap any page to Crop)</span>
+            <span class="val-tag" id="orgActiveCount">0 pages</span>
+          </div>
+          <div class="org-grid" id="orgGrid"></div>
+
+          <div class="divider"></div>
+          <div class="control-group">
+            <label class="switch-row">
+              <div>
+                <span>Add White Margin (All 4 Sides)</span>
+                <small>Adds uniform white border around every page</small>
+              </div>
+              <input type="checkbox" id="orgMarginEnabled" />
+            </label>
+            <div class="margin-panel" id="orgMarginPanel" style="display:none;">
+              <label class="field-label" for="orgMarginSize">Margin Thickness <span class="val-tag" id="orgMarginVal">36 pt</span></label>
+              <input type="range" id="orgMarginSize" min="8" max="100" step="2" value="36" />
+              <div class="preset-pills">
+                <button type="button" class="btn-sm org-m-preset" data-val="18">Thin (18 pt)</button>
+                <button type="button" class="btn-sm org-m-preset" data-val="36">Medium (36 pt)</button>
+                <button type="button" class="btn-sm org-m-preset" data-val="60">Wide (60 pt)</button>
+                <button type="button" class="btn-sm org-m-preset" data-val="84">Extra (84 pt)</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <button type="button" class="btn-primary btn-success" id="orgDownloadBtn" disabled>
+            ⬇ Save &amp; Download Organized PDF
+          </button>
+        </div>
       </div>
+
+      <!-- Organize Live Preview Panel -->
+      <section class="card preview-panel">
+        <div class="preview-header">
+          <div class="card-title" style="margin:0;">Final Organized Preview</div>
+          <div class="page-nav">
+            <button type="button" id="orgScrollToggleBtn" class="btn-sm active" title="Toggle Continuous Vertical Scroll / Single Page">↕ Scroll</button>
+            <button type="button" id="orgPrevPage" disabled title="Previous Page">◀</button>
+            <div class="page-jump-wrap" title="Type page number to jump">
+              <input type="number" id="orgJumpInput" class="page-jump-input" min="1" placeholder="—" disabled aria-label="Jump to organized page" />
+              <span class="page-total-label" id="orgTotalLabel">/ —</span>
+            </div>
+            <button type="button" id="orgNextPage" disabled title="Next Page">▶</button>
+          </div>
+        </div>
+        <div class="canvas-wrap" id="orgCanvasWrap">
+          <div class="scroll-page-pill" id="orgScrollPill">1 / 1</div>
+          <div class="empty-preview" id="orgEmptyPreview">
+            Upload a PDF to preview your organized, cropped, and rotated pages live here!
+          </div>
+          <canvas id="orgPreviewCanvas" class="preview-canvas-plain" style="display:none;"></canvas>
+          <div class="vscroll-host" id="orgVScrollHost"></div>
+        </div>
+        <div class="margin-status">
+          <span id="orgPreviewInfo">Page: —</span>
+          <span id="orgPreviewMarginInfo">White margin: Off</span>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -2514,7 +2678,11 @@
       drawings: {},          // { [pageNum]: [ { tool, color, sizePt, opacity, points: [{x,y},...] } ] }
       drawHistory: {},       // { [pageNum]: [ snapshotOfPageStrokes, ... ] }
       activeStroke: null,
-      isErasing: false
+      isErasing: false,
+      editScrollMode: "vertical",
+      editVObserver: null,
+      editVPages: {},
+      editScrollPillTimer: null
     };
 
     // DOM refs
@@ -2532,6 +2700,10 @@
     const previewStage = document.getElementById("previewStage");
     const pdfCanvas = document.getElementById("pdfCanvas");
     const overlayCanvas = document.getElementById("overlayCanvas");
+    const canvasWrapEl = document.getElementById("canvasWrap");
+    const editVScrollHost = document.getElementById("editVScrollHost");
+    const editScrollToggleBtn = document.getElementById("editScrollToggleBtn");
+    const editScrollPill = document.getElementById("editScrollPill");
     const pageDimInfo = document.getElementById("pageDimInfo");
     const detectedMarginInfo = document.getElementById("detectedMarginInfo");
     const toastEl = document.getElementById("toast");
@@ -2619,8 +2791,12 @@
 
     function updateOverlayCursorMode() {
       const isDrawMode = state.activeEditTab === "drawTab" && state.drawTouchMode === "draw";
-      overlayCanvas.classList.toggle("drawing", isDrawMode && state.drawTool !== "eraser");
-      overlayCanvas.classList.toggle("erasing", isDrawMode && state.drawTool === "eraser");
+      const allOverlays = [overlayCanvas, ...document.querySelectorAll("#editVScrollHost canvas.vscroll-overlay")];
+      allOverlays.forEach((cvs) => {
+        cvs.classList.toggle("drawing", isDrawMode && state.drawTool !== "eraser");
+        cvs.classList.toggle("erasing", isDrawMode && state.drawTool === "eraser");
+        cvs.classList.toggle("placing", state.tapToPlace);
+      });
     }
 
     // Tabs switching
@@ -2738,12 +2914,10 @@
         fileInfo.classList.add("show");
         downloadBtn.disabled = false;
         emptyPreview.style.display = "none";
-        previewStage.style.display = "inline-block";
-
         pageJumpInput.disabled = false;
         pageJumpInput.max = state.totalPages;
         updateHeaderRangeHelp();
-        await renderCurrentPage();
+        await refreshEditPreviewMode();
         renderLayerList();
         showToast("PDF loaded!");
       } catch (err) {
@@ -3086,28 +3260,27 @@
       ctx.restore();
     }
 
-    function drawOverlay() {
-      if (!state.pdfJsDoc) return;
-      const pageInfo = state.marginsCache[state.currentPage] || state.pageMetaCache[state.currentPage];
+    function drawOverlayForPage(pageNum, targetCanvas, scale) {
+      if (!state.pdfJsDoc || !targetCanvas) return;
+      const pageInfo = state.marginsCache[pageNum] || state.pageMetaCache[pageNum];
       if (!pageInfo) return;
 
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const scale = state.renderScale;
-      const ctx = overlayCanvas.getContext("2d");
+      const ctx = targetCanvas.getContext("2d");
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+      ctx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
 
-      // 0. Draw Annotations / Highlights for current page
-      const pageStrokes = state.drawings[state.currentPage] || [];
+      // 0. Draw Annotations / Highlights for this page
+      const pageStrokes = state.drawings[pageNum] || [];
       for (const st of pageStrokes) {
         drawStrokeOnCtx(ctx, st, pageInfo.widthPt, pageInfo.heightPt, scale);
       }
-      if (state.activeStroke) {
+      if (state.activeStroke && pageNum === state.currentPage) {
         drawStrokeOnCtx(ctx, state.activeStroke, pageInfo.widthPt, pageInfo.heightPt, scale);
       }
 
       // 1. Draw Margin Header (only if enabled & matches page range)
-      if (isHeaderVisibleOnPage(state.currentPage)) {
+      if (isHeaderVisibleOnPage(pageNum)) {
         const yPdf = computeHeaderBaselineY_PDF(pageInfo);
         const yCanvas = (pageInfo.heightPt - yPdf) * scale;
 
@@ -3145,8 +3318,8 @@
         ctx.restore();
       }
 
-      // 2. Draw Free Text & Image Items for current page
-      const visibleItems = getVisibleFreeItems(state.currentPage);
+      // 2. Draw Free Text & Image Items for this page
+      const visibleItems = getVisibleFreeItems(pageNum);
       visibleItems.forEach((item) => {
         const cx = item.xPct * pageInfo.widthPt * scale;
         const cy = item.yPct * pageInfo.heightPt * scale;
@@ -3217,11 +3390,37 @@
       });
     }
 
+    function drawOverlay() {
+      if (!state.pdfJsDoc) return;
+      if (state.editScrollMode === "vertical") {
+        Object.keys(state.editVPages).forEach((k) => {
+          const entry = state.editVPages[k];
+          if (entry && entry.rendered && entry.overlayCanvas) {
+            drawOverlayForPage(entry.pageNum, entry.overlayCanvas, entry.scale);
+          }
+        });
+      } else {
+        drawOverlayForPage(state.currentPage, overlayCanvas, state.renderScale);
+      }
+    }
+
+    function flashScrollPill(pillEl, text, timerObj, key) {
+      if (!pillEl) return;
+      pillEl.textContent = text;
+      pillEl.classList.add("visible");
+      clearTimeout(timerObj[key]);
+      timerObj[key] = setTimeout(() => {
+        pillEl.classList.remove("visible");
+      }, 1350);
+    }
+
+    let activeInteractCanvas = overlayCanvas;
+
     function hitTestFreeItem(px, py) {
       const pageInfo = state.marginsCache[state.currentPage] || state.pageMetaCache[state.currentPage];
       if (!pageInfo) return null;
       const scale = state.renderScale;
-      const ctx = overlayCanvas.getContext("2d");
+      const ctx = (activeInteractCanvas || overlayCanvas).getContext("2d");
 
       const visible = getVisibleFreeItems(state.currentPage);
       for (let i = visible.length - 1; i >= 0; i--) {
@@ -3257,7 +3456,8 @@
     }
 
     function getPointerPosOnCanvas(e) {
-      const rect = overlayCanvas.getBoundingClientRect();
+      const targetCvs = activeInteractCanvas || overlayCanvas;
+      const rect = targetCvs.getBoundingClientRect();
       const clientX = e.touches ? e.touches[0].clientX : e.clientX;
       const clientY = e.touches ? e.touches[0].clientY : e.clientY;
       return {
@@ -3512,6 +3712,20 @@
 
     function onPointerDown(e) {
       if (!state.pdfJsDoc) return;
+      if (e.currentTarget && e.currentTarget.tagName === "CANVAS") {
+        activeInteractCanvas = e.currentTarget;
+        const pAttr = parseInt(e.currentTarget.dataset.page, 10);
+        if (!isNaN(pAttr) && pAttr !== state.currentPage) {
+          state.currentPage = pAttr;
+          const entry = state.editVPages[pAttr];
+          if (entry && entry.scale) state.renderScale = entry.scale;
+          pageJumpInput.value = pAttr;
+          updateDrawUI();
+          highlightCurrentVPage();
+        }
+      } else {
+        activeInteractCanvas = overlayCanvas;
+      }
       const { x, y, rect } = getPointerPosOnCanvas(e);
 
       // Draw / Highlight active mode
@@ -4113,7 +4327,8 @@
       pageJumpInput.value = target;
       if (target !== state.currentPage) {
         state.currentPage = target;
-        renderCurrentPage();
+        if (state.editScrollMode === "vertical") scrollToEditVPage(target);
+        else renderCurrentPage();
       }
     }
 
@@ -4132,21 +4347,241 @@
     prevPageBtn.addEventListener("click", () => {
       if (state.currentPage > 1) {
         state.currentPage--;
-        renderCurrentPage();
+        if (state.editScrollMode === "vertical") scrollToEditVPage(state.currentPage);
+        else renderCurrentPage();
       }
     });
     nextPageBtn.addEventListener("click", () => {
       if (state.currentPage < state.totalPages) {
         state.currentPage++;
-        renderCurrentPage();
+        if (state.editScrollMode === "vertical") scrollToEditVPage(state.currentPage);
+        else renderCurrentPage();
       }
     });
+
+    function highlightCurrentVPage() {
+      Object.keys(state.editVPages).forEach((k) => {
+        const entry = state.editVPages[k];
+        if (entry && entry.wrap) {
+          entry.wrap.classList.toggle("current-pg", entry.pageNum === state.currentPage);
+        }
+      });
+    }
+
+    function scrollToEditVPage(pageNum) {
+      const entry = state.editVPages[pageNum];
+      if (!entry || !entry.wrap) return;
+      state.currentPage = pageNum;
+      pageJumpInput.value = pageNum;
+      prevPageBtn.disabled = pageNum <= 1;
+      nextPageBtn.disabled = pageNum >= state.totalPages;
+      highlightCurrentVPage();
+      entry.wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+      flashScrollPill(editScrollPill, `${pageNum} / ${state.totalPages}`, state, "editScrollPillTimer");
+      updateDrawUI();
+    }
+
+    async function renderEditVPage(entry) {
+      if (!state.pdfJsDoc || !entry || entry.rendering || entry.rendered) return;
+      entry.rendering = true;
+      const gen = state.renderGen;
+      try {
+        const page = await state.pdfJsDoc.getPage(entry.pageNum);
+        if (gen !== state.renderGen) { try { page.cleanup(); } catch {} return; }
+        const baseVp = page.getViewport({ scale: 1.0 });
+        state.pageMetaCache[entry.pageNum] = state.marginsCache[entry.pageNum] || {
+          topPt: 36, bottomPt: 36, widthPt: baseVp.width, heightPt: baseVp.height
+        };
+        const maxViewportWidth = Math.max(200, document.documentElement.clientWidth - 76);
+        const containerInner = Math.max(200, canvasWrapEl.clientWidth - 26);
+        const wrapWidth = Math.min(containerInner, maxViewportWidth);
+        const scale = Math.min(1.4, wrapWidth / baseVp.width);
+        entry.scale = scale;
+        if (entry.pageNum === state.currentPage) state.renderScale = scale;
+
+        const vp = page.getViewport({ scale });
+        const cssW = Math.floor(vp.width);
+        const cssH = Math.floor(vp.height);
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+        entry.wrap.style.width = `${cssW}px`;
+        entry.wrap.style.height = `${cssH}px`;
+        entry.pdfCanvas.width = Math.floor(cssW * dpr);
+        entry.pdfCanvas.height = Math.floor(cssH * dpr);
+        entry.pdfCanvas.style.width = `${cssW}px`;
+        entry.pdfCanvas.style.height = `${cssH}px`;
+        entry.overlayCanvas.width = entry.pdfCanvas.width;
+        entry.overlayCanvas.height = entry.pdfCanvas.height;
+        entry.overlayCanvas.style.width = `${cssW}px`;
+        entry.overlayCanvas.style.height = `${cssH}px`;
+
+        const ctx = entry.pdfCanvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        if (state.autoMargin && !state.marginsCache[entry.pageNum]) {
+          await detectPageMargins(entry.pageNum, page);
+        }
+        try { page.cleanup(); } catch {}
+        if (gen !== state.renderGen) return;
+
+        entry.rendered = true;
+        drawOverlayForPage(entry.pageNum, entry.overlayCanvas, scale);
+      } catch (e) {
+      } finally {
+        entry.rendering = false;
+      }
+    }
+
+    async function buildEditVerticalScroll() {
+      if (!state.pdfJsDoc) return;
+      state.renderGen++;
+      if (state.editVObserver) {
+        state.editVObserver.disconnect();
+        state.editVObserver = null;
+      }
+      editVScrollHost.innerHTML = "";
+      state.editVPages = {};
+
+      previewStage.style.display = "none";
+      canvasWrapEl.classList.add("vscroll-active");
+      pageJumpInput.value = state.currentPage;
+      pageTotalLabel.textContent = `/ ${state.totalPages}`;
+      prevPageBtn.disabled = state.currentPage <= 1;
+      nextPageBtn.disabled = state.currentPage >= state.totalPages;
+
+      // Get page 1 aspect ratio for clean initial placeholders
+      let defW = 595.28, defH = 841.89;
+      try {
+        const p1 = await state.pdfJsDoc.getPage(1);
+        const vp1 = p1.getViewport({ scale: 1.0 });
+        defW = vp1.width; defH = vp1.height;
+        try { p1.cleanup(); } catch {}
+      } catch {}
+
+      const maxViewportWidth = Math.max(200, document.documentElement.clientWidth - 76);
+      const containerInner = Math.max(200, canvasWrapEl.clientWidth - 26);
+      const wrapWidth = Math.min(containerInner, maxViewportWidth);
+      const estScale = Math.min(1.4, wrapWidth / defW);
+      const estW = Math.floor(defW * estScale);
+      const estH = Math.floor(defH * estScale);
+      state.renderScale = estScale;
+
+      if ("IntersectionObserver" in window) {
+        state.editVObserver = new IntersectionObserver((entries) => {
+          entries.forEach((ent) => {
+            const pNum = parseInt(ent.target.dataset.page, 10);
+            const item = state.editVPages[pNum];
+            if (!item) return;
+            if (ent.isIntersecting) {
+              renderEditVPage(item);
+            } else if (item.rendered && Math.abs(pNum - state.currentPage) > 4) {
+              // Free far-away canvas memory on large PDFs
+              item.rendered = false;
+              item.pdfCanvas.width = 1;
+              item.pdfCanvas.height = 1;
+              item.overlayCanvas.width = 1;
+              item.overlayCanvas.height = 1;
+            }
+          });
+        }, { root: canvasWrapEl, rootMargin: "420px 0px" });
+      }
+
+      for (let p = 1; p <= state.totalPages; p++) {
+        const wrap = document.createElement("div");
+        wrap.className = "vscroll-page-wrap" + (p === state.currentPage ? " current-pg" : "");
+        wrap.dataset.page = String(p);
+        wrap.style.width = `${estW}px`;
+        wrap.style.height = `${estH}px`;
+
+        const pCvs = document.createElement("canvas");
+        pCvs.className = "vscroll-pdf";
+        const oCvs = document.createElement("canvas");
+        oCvs.className = "vscroll-overlay";
+        oCvs.dataset.page = String(p);
+        oCvs.addEventListener("mousedown", onPointerDown);
+        oCvs.addEventListener("touchstart", onPointerDown, { passive: false });
+
+        wrap.appendChild(pCvs);
+        wrap.appendChild(oCvs);
+        editVScrollHost.appendChild(wrap);
+
+        const entry = { pageNum: p, wrap, pdfCanvas: pCvs, overlayCanvas: oCvs, scale: estScale, rendered: false, rendering: false };
+        state.editVPages[p] = entry;
+        if (state.editVObserver) state.editVObserver.observe(wrap);
+        else renderEditVPage(entry);
+      }
+
+      updateOverlayCursorMode();
+      pageDimInfo.textContent = `Continuous Scroll (${state.totalPages} pages)`;
+      detectedMarginInfo.textContent = state.autoMargin ? "Auto margin: On" : "Auto margin: Off (36 pt default)";
+      if (state.currentPage > 1 && state.editVPages[state.currentPage]) {
+        state.editVPages[state.currentPage].wrap.scrollIntoView({ behavior: "auto", block: "start" });
+      }
+      updateInspector();
+      updateDrawUI();
+    }
+
+    async function refreshEditPreviewMode() {
+      if (!state.pdfJsDoc) return;
+      editScrollToggleBtn.textContent = state.editScrollMode === "vertical" ? "↕ Scroll" : "↔ Page";
+      editScrollToggleBtn.classList.toggle("active", state.editScrollMode === "vertical");
+      if (state.editScrollMode === "vertical") {
+        await buildEditVerticalScroll();
+      } else {
+        if (state.editVObserver) { state.editVObserver.disconnect(); state.editVObserver = null; }
+        editVScrollHost.innerHTML = "";
+        state.editVPages = {};
+        canvasWrapEl.classList.remove("vscroll-active");
+        previewStage.style.display = "inline-block";
+        activeInteractCanvas = overlayCanvas;
+        await renderCurrentPage();
+      }
+    }
+
+    editScrollToggleBtn.addEventListener("click", () => {
+      state.editScrollMode = state.editScrollMode === "vertical" ? "single" : "vertical";
+      if (state.pdfJsDoc) refreshEditPreviewMode();
+      else {
+        editScrollToggleBtn.textContent = state.editScrollMode === "vertical" ? "↕ Scroll" : "↔ Page";
+        editScrollToggleBtn.classList.toggle("active", state.editScrollMode === "vertical");
+      }
+    });
+
+    canvasWrapEl.addEventListener("scroll", () => {
+      if (state.editScrollMode !== "vertical" || !state.pdfJsDoc || !state.totalPages) return;
+      const wrapRect = canvasWrapEl.getBoundingClientRect();
+      const midY = wrapRect.top + wrapRect.height * 0.42;
+      let bestPage = state.currentPage;
+      let bestDist = Infinity;
+      for (let p = 1; p <= state.totalPages; p++) {
+        const entry = state.editVPages[p];
+        if (!entry) continue;
+        const r = entry.wrap.getBoundingClientRect();
+        const center = (r.top + r.bottom) / 2;
+        const d = Math.abs(center - midY);
+        if (d < bestDist) { bestDist = d; bestPage = p; }
+      }
+      if (bestPage !== state.currentPage) {
+        state.currentPage = bestPage;
+        const entry = state.editVPages[bestPage];
+        if (entry && entry.scale) state.renderScale = entry.scale;
+        pageJumpInput.value = bestPage;
+        prevPageBtn.disabled = bestPage <= 1;
+        nextPageBtn.disabled = bestPage >= state.totalPages;
+        highlightCurrentVPage();
+        updateDrawUI();
+      }
+      flashScrollPill(editScrollPill, `${state.currentPage} / ${state.totalPages}`, state, "editScrollPillTimer");
+    }, { passive: true });
 
     let resizeTimer = null;
     window.addEventListener("resize", () => {
       if (!state.pdfJsDoc) return;
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(() => renderCurrentPage(), 220);
+      resizeTimer = setTimeout(() => refreshEditPreviewMode(), 220);
     });
 
     function hexToRgb(hex) {
@@ -4574,6 +5009,8 @@
           renderI2pPreview();
         } else if (btn.dataset.tool === "toolMerge" && mergeState.files.length) {
           renderMergePreview();
+        } else if (btn.dataset.tool === "toolOrganize" && orgState.pages.length) {
+          renderOrgPreview();
         } else if (btn.dataset.tool === "toolDoc2Pdf" && docState.totalPages > 0) {
           renderDocPreview();
         }
@@ -4890,6 +5327,9 @@
     function openCropModal(itemId) {
       const item = i2pState.items.find((x) => x.id === itemId);
       if (!item) return;
+      cropState.context = "i2p";
+      cropState.orgTargetIndices = [];
+      cropState.rotDelta = 0;
       cropState.itemId = itemId;
       // Copy current workCanvas so cancel doesn't mutate it
       const c = document.createElement("canvas");
@@ -4952,12 +5392,14 @@
     document.getElementById("cropRotLeftBtn").addEventListener("click", () => {
       if (!cropState.srcCanvas) return;
       cropState.srcCanvas = rotateCanvas90(cropState.srcCanvas, -1);
+      cropState.rotDelta = ((cropState.rotDelta - 90) % 360 + 360) % 360;
       resetCropPoints(0.02);
       renderCropCanvas();
     });
     document.getElementById("cropRotRightBtn").addEventListener("click", () => {
       if (!cropState.srcCanvas) return;
       cropState.srcCanvas = rotateCanvas90(cropState.srcCanvas, 1);
+      cropState.rotDelta = ((cropState.rotDelta + 90) % 360 + 360) % 360;
       resetCropPoints(0.02);
       renderCropCanvas();
     });
@@ -5327,9 +5769,41 @@
     }
 
     document.getElementById("cropApplyBtn").addEventListener("click", () => {
-      const item = i2pState.items.find((x) => x.id === cropState.itemId);
       const src = cropState.srcCanvas;
-      if (!item || !src) return closeCropModal();
+      if (!src) return closeCropModal();
+
+      if (cropState.context === "org") {
+        const targets = cropState.orgTargetIndices || [];
+        if (!targets.length) return closeCropModal();
+        pushOrgHistory();
+        const ptsCopy = cropState.pts.map((p) => ({ x: +p.x.toFixed(5), y: +p.y.toFixed(5) }));
+        const isFullRect = cropState.mode !== "free" &&
+          ptsCopy[0].x <= 0.005 && ptsCopy[0].y <= 0.005 &&
+          ptsCopy[2].x >= 0.995 && ptsCopy[2].y >= 0.995;
+
+        targets.forEach((idx) => {
+          const pObj = orgState.pages[idx];
+          if (!pObj) return;
+          if (cropState.rotDelta) {
+            pObj.rot = ((pObj.rot + cropState.rotDelta) % 360 + 360) % 360;
+          }
+          if (isFullRect) {
+            pObj.crop = null;
+          } else {
+            pObj.crop = {
+              mode: cropState.mode,
+              pts: ptsCopy.map((pt) => ({ x: pt.x, y: pt.y }))
+            };
+          }
+        });
+        closeCropModal();
+        renderOrgGrid();
+        showToast(isFullRect ? "Crop reset to full page" : `Cropped ${targets.length} page${targets.length > 1 ? "s" : ""}!`);
+        return;
+      }
+
+      const item = i2pState.items.find((x) => x.id === cropState.itemId);
+      if (!item) return closeCropModal();
 
       let resultCanvas;
       if (cropState.mode === "free") {
@@ -5904,16 +6378,23 @@
     });
 
     // =========================================================================
-    // TOOL 4: ORGANIZE PAGES (ROTATE, DELETE RANGE, MOVE BEFORE/AFTER)
+    // TOOL 4: ORGANIZE PAGES (CROP INDIVIDUAL/RANGE, ROTATE, DELETE, MOVE + LIVE PREVIEW)
     // =========================================================================
     const orgState = {
       pdfBytes: null,
       pdfJsDoc: null,
       fileName: "",
       totalOrigPages: 0,
-      pages: [],   // [{ origPage: 1..N, rot: 0|90|180|270 }]
+      pages: [],   // [{ origPage: 1..N, rot: 0|90|180|270, crop: null | { mode, pts } }]
       history: [],
-      observer: null
+      observer: null,
+      currentPreviewPage: 1,
+      scrollMode: "vertical", // "vertical" | "single"
+      previewGen: 0,
+      vObserver: null,
+      vPages: {},
+      scrollPillTimer: null,
+      previewTimer: null
     };
 
     const orgDropZone = document.getElementById("orgDropZone");
@@ -5930,11 +6411,107 @@
     const orgMarginEnabled = document.getElementById("orgMarginEnabled");
     const orgMarginSize = document.getElementById("orgMarginSize");
 
+    const orgCanvasWrap = document.getElementById("orgCanvasWrap");
+    const orgPreviewCanvas = document.getElementById("orgPreviewCanvas");
+    const orgVScrollHost = document.getElementById("orgVScrollHost");
+    const orgEmptyPreview = document.getElementById("orgEmptyPreview");
+    const orgScrollToggleBtn = document.getElementById("orgScrollToggleBtn");
+    const orgScrollPill = document.getElementById("orgScrollPill");
+    const orgPrevPage = document.getElementById("orgPrevPage");
+    const orgNextPage = document.getElementById("orgNextPage");
+    const orgJumpInput = document.getElementById("orgJumpInput");
+    const orgTotalLabel = document.getElementById("orgTotalLabel");
+    const orgPreviewInfo = document.getElementById("orgPreviewInfo");
+    const orgPreviewMarginInfo = document.getElementById("orgPreviewMarginInfo");
+
+    function cloneOrgPage(p) {
+      return {
+        origPage: p.origPage,
+        rot: p.rot || 0,
+        crop: p.crop ? { mode: p.crop.mode, pts: p.crop.pts.map((pt) => ({ x: pt.x, y: pt.y })) } : null
+      };
+    }
+
     function pushOrgHistory() {
-      orgState.history.push(orgState.pages.map((p) => ({ ...p })));
+      orgState.history.push(orgState.pages.map(cloneOrgPage));
       if (orgState.history.length > 25) orgState.history.shift();
       orgUndoBtn.style.display = "inline-block";
     }
+
+    async function openOrgCropModal(targetIndices, labelText) {
+      if (!orgState.pdfJsDoc || !targetIndices.length) return;
+      const firstObj = orgState.pages[targetIndices[0]];
+      if (!firstObj) return;
+      try {
+        const page = await orgState.pdfJsDoc.getPage(firstObj.origPage);
+        const totalRot = (((page.rotate || 0) + (firstObj.rot || 0)) % 360 + 360) % 360;
+        const baseVp = page.getViewport({ scale: 1.0, rotation: totalRot });
+        const renderScale = Math.min(2.0, 1200 / Math.max(1, baseVp.width, baseVp.height));
+        const vp = page.getViewport({ scale: renderScale, rotation: totalRot });
+
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(vp.width));
+        c.height = Math.max(1, Math.round(vp.height));
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, c.width, c.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        try { page.cleanup(); } catch {}
+
+        cropState.context = "org";
+        cropState.itemId = null;
+        cropState.orgTargetIndices = targetIndices.slice();
+        cropState.rotDelta = 0;
+        cropState.srcCanvas = c;
+
+        if (firstObj.crop && firstObj.crop.pts && firstObj.crop.pts.length === 4) {
+          cropState.mode = firstObj.crop.mode || "rect";
+          cropState.pts = firstObj.crop.pts.map((pt) => ({ x: pt.x, y: pt.y }));
+        } else {
+          cropState.mode = "rect";
+          resetCropPoints(0.03);
+        }
+
+        cropModalTitle.textContent = labelText || `Crop Page #${targetIndices[0] + 1}`;
+        document.querySelectorAll("#cropModeGroup button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.val === cropState.mode);
+        });
+        cropAutoTriggerBtn.style.display = cropState.mode === "auto" ? "inline-block" : "none";
+        cropHintText.textContent = cropState.mode === "free"
+          ? "Free Crop: Drag any of the 4 corners independently to deskew/flatten."
+          : "Drag the 4 corners or move the box to crop. Vector quality is preserved!";
+        cropModal.classList.add("open");
+        renderCropCanvas();
+      } catch (err) {
+        console.error(err);
+        showToast("Could not open page cropper");
+      }
+    }
+
+    document.getElementById("orgCropRangeBtn").addEventListener("click", () => {
+      if (!orgState.pages.length) return;
+      const rangeStr = document.getElementById("orgCropRange").value.trim() || "all";
+      const positions = Array.from(new Set(parsePageRangeOrdered(rangeStr, orgState.pages.length)));
+      if (!positions.length) return showToast("Enter valid page numbers (e.g. 1, 3-5 or all)");
+      const indices = positions.map((p) => p - 1);
+      const lbl = indices.length === 1
+        ? `Crop Page #${positions[0]}`
+        : `Crop ${indices.length} Pages (${rangeStr})`;
+      openOrgCropModal(indices, lbl);
+    });
+
+    document.getElementById("orgClearCropBtn").addEventListener("click", () => {
+      if (!orgState.pages.length) return;
+      const rangeStr = document.getElementById("orgCropRange").value.trim() || "all";
+      const positions = Array.from(new Set(parsePageRangeOrdered(rangeStr, orgState.pages.length)));
+      if (!positions.length) return showToast("Enter valid page numbers");
+      pushOrgHistory();
+      positions.forEach((p) => {
+        if (orgState.pages[p - 1]) orgState.pages[p - 1].crop = null;
+      });
+      renderOrgGrid();
+      showToast(`Crop removed from ${positions.length} page${positions.length > 1 ? "s" : ""}`);
+    });
 
     async function handleOrgFile(file) {
       if (!file || !file.name.toLowerCase().endsWith(".pdf")) {
@@ -5949,8 +6526,9 @@
         orgState.totalOrigPages = jsDoc.numPages;
         orgState.pages = [];
         orgState.history = [];
+        orgState.currentPreviewPage = 1;
         for (let p = 1; p <= jsDoc.numPages; p++) {
-          orgState.pages.push({ origPage: p, rot: 0 });
+          orgState.pages.push({ origPage: p, rot: 0, crop: null });
         }
 
         orgFileName.textContent = file.name;
@@ -5992,7 +6570,7 @@
       pushOrgHistory();
       orgState.pages = [];
       for (let p = 1; p <= orgState.totalOrigPages; p++) {
-        orgState.pages.push({ origPage: p, rot: 0 });
+        orgState.pages.push({ origPage: p, rot: 0, crop: null });
       }
       renderOrgGrid();
       showToast("Reset to original order");
@@ -6031,7 +6609,7 @@
 
     document.getElementById("orgMoveBtn").addEventListener("click", () => {
       const rangeStr = document.getElementById("orgMoveRange").value.trim();
-      const posMode = document.getElementById("orgMovePos").value; // "before" | "after"
+      const posMode = document.getElementById("orgMovePos").value;
       const targetNum = parseInt(document.getElementById("orgMoveTarget").value, 10);
       if (!rangeStr) return showToast("Enter page(s) to move");
       if (isNaN(targetNum) || targetNum < 1 || targetNum > orgState.pages.length) {
@@ -6058,21 +6636,104 @@
       showToast(`Moved ${movingObjs.length} page${movingObjs.length > 1 ? "s" : ""} ${posMode} page ${targetNum}`);
     });
 
-    async function renderOrgThumbCanvas(canvas, origPageNum) {
-      if (!orgState.pdfJsDoc || canvas.dataset.rendered === "1") return;
+    // Helper: render an organized page (with rotation, crop & optional white margin) onto a target canvas
+    async function renderOrganizedPageToCanvas(pObj, targetCanvas, maxW, marginPt, dpr = 1.5) {
+      if (!orgState.pdfJsDoc || !pObj) return null;
+      const page = await orgState.pdfJsDoc.getPage(pObj.origPage);
+      const totalRot = (((page.rotate || 0) + (pObj.rot || 0)) % 360 + 360) % 360;
+      const baseVp = page.getViewport({ scale: 1.0, rotation: totalRot });
+
+      let contentWpt = baseVp.width;
+      let contentHpt = baseVp.height;
+      let cropRect = null;
+      if (pObj.crop && pObj.crop.mode !== "free" && pObj.crop.pts) {
+        const x1 = Math.max(0, Math.min(1, pObj.crop.pts[0].x));
+        const y1 = Math.max(0, Math.min(1, pObj.crop.pts[0].y));
+        const x2 = Math.max(x1 + 0.02, Math.min(1, pObj.crop.pts[2].x));
+        const y2 = Math.max(y1 + 0.02, Math.min(1, pObj.crop.pts[2].y));
+        cropRect = { x1, y1, x2, y2 };
+        contentWpt = baseVp.width * (x2 - x1);
+        contentHpt = baseVp.height * (y2 - y1);
+      }
+
+      const totalW = contentWpt + 2 * marginPt;
+      const totalH = contentHpt + 2 * marginPt;
+      const scale = Math.min(1.4, maxW / Math.max(1, totalW));
+      const cssW = Math.max(24, Math.floor(totalW * scale));
+      const cssH = Math.max(24, Math.floor(totalH * scale));
+
+      targetCanvas.width = Math.max(1, Math.floor(cssW * dpr));
+      targetCanvas.height = Math.max(1, Math.floor(cssH * dpr));
+      targetCanvas.style.width = `${cssW}px`;
+      targetCanvas.style.height = `${cssH}px`;
+
+      const ctx = targetCanvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, cssW, cssH);
+
+      if (pObj.crop && pObj.crop.mode === "free") {
+        // Render offscreen & perspective-warp for preview
+        const offScale = Math.min(1.5, 900 / Math.max(1, baseVp.width, baseVp.height));
+        const offVp = page.getViewport({ scale: offScale, rotation: totalRot });
+        const off = document.createElement("canvas");
+        off.width = Math.max(1, Math.round(offVp.width));
+        off.height = Math.max(1, Math.round(offVp.height));
+        const oCtx = off.getContext("2d");
+        oCtx.fillStyle = "#ffffff";
+        oCtx.fillRect(0, 0, off.width, off.height);
+        await page.render({ canvasContext: oCtx, viewport: offVp }).promise;
+        const warped = perspectiveWarpCanvas(off, pObj.crop.pts);
+        off.width = 0; off.height = 0;
+        if (warped) {
+          const wRatio = warped.width / Math.max(1, warped.height);
+          const drawW = contentWpt * scale;
+          const drawH = drawW / wRatio;
+          const newCssH = Math.max(24, Math.floor(drawH + 2 * marginPt * scale));
+          targetCanvas.height = Math.max(1, Math.floor(newCssH * dpr));
+          targetCanvas.style.height = `${newCssH}px`;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, cssW, newCssH);
+          ctx.drawImage(warped, marginPt * scale, marginPt * scale, drawW, drawH);
+          warped.width = 0; warped.height = 0;
+          try { page.cleanup(); } catch {}
+          return { cssW, cssH: newCssH, totalW, totalH: drawH / scale + 2 * marginPt };
+        }
+      } else if (cropRect) {
+        const vp = page.getViewport({ scale, rotation: totalRot });
+        const off = document.createElement("canvas");
+        off.width = Math.max(1, Math.floor(vp.width * dpr));
+        off.height = Math.max(1, Math.floor(vp.height * dpr));
+        const oCtx = off.getContext("2d");
+        oCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        oCtx.fillStyle = "#ffffff";
+        oCtx.fillRect(0, 0, vp.width, vp.height);
+        await page.render({ canvasContext: oCtx, viewport: vp }).promise;
+
+        const sx = cropRect.x1 * off.width;
+        const sy = cropRect.y1 * off.height;
+        const sw = Math.max(1, (cropRect.x2 - cropRect.x1) * off.width);
+        const sh = Math.max(1, (cropRect.y2 - cropRect.y1) * off.height);
+        ctx.drawImage(off, sx, sy, sw, sh, marginPt * scale, marginPt * scale, contentWpt * scale, contentHpt * scale);
+        off.width = 0; off.height = 0;
+      } else {
+        const vp = page.getViewport({ scale, rotation: totalRot });
+        ctx.save();
+        ctx.translate(marginPt * scale, marginPt * scale);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        ctx.restore();
+      }
+
+      try { page.cleanup(); } catch {}
+      return { cssW, cssH, totalW, totalH };
+    }
+
+    async function renderOrgThumbCanvas(canvas, pObj) {
+      if (!orgState.pdfJsDoc || !pObj || canvas.dataset.rendered === "1") return;
       canvas.dataset.rendered = "1";
       try {
-        const page = await orgState.pdfJsDoc.getPage(origPageNum);
-        const base = page.getViewport({ scale: 1.0 });
-        const scale = Math.min(0.45, 160 / Math.max(base.width, base.height));
-        const vp = page.getViewport({ scale });
-        canvas.width = Math.max(1, Math.round(vp.width));
-        canvas.height = Math.max(1, Math.round(vp.height));
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        await page.render({ canvasContext: ctx, viewport: vp }).promise;
-        try { page.cleanup(); } catch {}
+        await renderOrganizedPageToCanvas(pObj, canvas, 130, 0, 1.0);
       } catch (e) {}
     }
 
@@ -6091,7 +6752,10 @@
             if (entry.isIntersecting) {
               const cvs = entry.target;
               orgState.observer.unobserve(cvs);
-              renderOrgThumbCanvas(cvs, parseInt(cvs.dataset.orig, 10));
+              const idx = parseInt(cvs.dataset.idx, 10);
+              if (!isNaN(idx) && orgState.pages[idx]) {
+                renderOrgThumbCanvas(cvs, orgState.pages[idx]);
+              }
             }
           });
         }, { rootMargin: "200px" });
@@ -6101,23 +6765,28 @@
         const card = document.createElement("div");
         card.className = "org-page-card";
         card.innerHTML = `
-          <div class="org-thumb-box">
-            <canvas data-orig="${pObj.origPage}" style="transform:rotate(${pObj.rot}deg);"></canvas>
+          <div class="org-thumb-box" title="Tap to Crop Page #${idx + 1}">
+            <canvas data-idx="${idx}"></canvas>
             <span class="org-pos-badge">#${idx + 1}</span>
             ${pObj.rot ? `<span class="org-rot-badge">${pObj.rot}°</span>` : ""}
+            ${pObj.crop ? `<span class="org-crop-badge">✂️</span>` : ""}
           </div>
           <div class="org-orig-label">Orig p.${pObj.origPage}</div>
           <div class="org-card-btns">
+            <button type="button" class="btn-sm" data-act="crop" title="Crop this page">✂️</button>
             <button type="button" class="btn-sm" data-act="left" ${idx === 0 ? "disabled" : ""} title="Move Earlier">◀</button>
             <button type="button" class="btn-sm" data-act="rot" title="Rotate +90°">↻</button>
             <button type="button" class="btn-sm" data-act="right" ${idx === orgState.pages.length - 1 ? "disabled" : ""} title="Move Later">▶</button>
             <button type="button" class="btn-sm danger" data-act="del" title="Delete Page">✕</button>
           </div>
         `;
+        const thumbBox = card.querySelector(".org-thumb-box");
         const cvs = card.querySelector("canvas");
         if (orgState.observer) orgState.observer.observe(cvs);
-        else renderOrgThumbCanvas(cvs, pObj.origPage);
+        else renderOrgThumbCanvas(cvs, pObj);
 
+        thumbBox.onclick = () => openOrgCropModal([idx], `Crop Page #${idx + 1} (Orig p.${pObj.origPage})`);
+        card.querySelector('[data-act="crop"]').onclick = () => openOrgCropModal([idx], `Crop Page #${idx + 1} (Orig p.${pObj.origPage})`);
         card.querySelector('[data-act="left"]').onclick = () => {
           if (idx > 0) {
             pushOrgHistory();
@@ -6145,6 +6814,213 @@
         };
         orgGrid.appendChild(card);
       });
+
+      scheduleOrgPreview();
+    }
+
+    // ---- Organize Live Preview (Single Page & Continuous Vertical Scroll) ----
+    function scheduleOrgPreview() {
+      clearTimeout(orgState.previewTimer);
+      orgState.previewTimer = setTimeout(() => renderOrgPreview(), 100);
+    }
+
+    async function renderOrgVPage(entry) {
+      if (!orgState.pdfJsDoc || !entry || entry.rendering || entry.rendered) return;
+      const pObj = orgState.pages[entry.pageNum - 1];
+      if (!pObj) return;
+      entry.rendering = true;
+      const gen = orgState.previewGen;
+      try {
+        const marginPt = orgMarginEnabled.checked ? parseInt(orgMarginSize.value, 10) : 0;
+        const maxW = Math.min(Math.max(220, orgCanvasWrap.clientWidth - 26), Math.max(220, document.documentElement.clientWidth - 76));
+        const res = await renderOrganizedPageToCanvas(pObj, entry.canvas, maxW, marginPt, Math.min(window.devicePixelRatio || 1, 1.5));
+        if (gen !== orgState.previewGen) return;
+        if (res) {
+          entry.wrap.style.width = `${res.cssW}px`;
+          entry.wrap.style.height = `${res.cssH}px`;
+        }
+        entry.rendered = true;
+      } catch (e) {
+      } finally {
+        entry.rendering = false;
+      }
+    }
+
+    async function renderOrgPreview() {
+      const total = orgState.pages.length;
+      if (total === 0) {
+        orgEmptyPreview.style.display = "block";
+        orgPreviewCanvas.style.display = "none";
+        orgCanvasWrap.classList.remove("vscroll-active");
+        orgVScrollHost.innerHTML = "";
+        orgPrevPage.disabled = true;
+        orgNextPage.disabled = true;
+        orgJumpInput.disabled = true;
+        orgJumpInput.value = "";
+        orgTotalLabel.textContent = "/ —";
+        orgPreviewInfo.textContent = "Page: —";
+        orgPreviewMarginInfo.textContent = "White margin: Off";
+        return;
+      }
+
+      orgState.currentPreviewPage = Math.max(1, Math.min(total, orgState.currentPreviewPage));
+      orgEmptyPreview.style.display = "none";
+      orgPrevPage.disabled = orgState.currentPreviewPage <= 1;
+      orgNextPage.disabled = orgState.currentPreviewPage >= total;
+      orgJumpInput.disabled = false;
+      orgJumpInput.max = total;
+      orgJumpInput.value = orgState.currentPreviewPage;
+      orgTotalLabel.textContent = `/ ${total}`;
+
+      const marginPt = orgMarginEnabled.checked ? parseInt(orgMarginSize.value, 10) : 0;
+      orgPreviewMarginInfo.textContent = marginPt > 0 ? `White margin: ${marginPt} pt (all sides)` : "White margin: Off";
+
+      orgScrollToggleBtn.textContent = orgState.scrollMode === "vertical" ? "↕ Scroll" : "↔ Page";
+      orgScrollToggleBtn.classList.toggle("active", orgState.scrollMode === "vertical");
+
+      const gen = ++orgState.previewGen;
+      if (orgState.vObserver) { orgState.vObserver.disconnect(); orgState.vObserver = null; }
+      orgVScrollHost.innerHTML = "";
+      orgState.vPages = {};
+
+      if (orgState.scrollMode === "vertical") {
+        orgPreviewCanvas.style.display = "none";
+        orgCanvasWrap.classList.add("vscroll-active");
+        const maxW = Math.min(Math.max(220, orgCanvasWrap.clientWidth - 26), Math.max(220, document.documentElement.clientWidth - 76));
+        const estW = Math.floor(Math.min(maxW, 560));
+        const estH = Math.floor(estW * 1.35);
+
+        if ("IntersectionObserver" in window) {
+          orgState.vObserver = new IntersectionObserver((entries) => {
+            entries.forEach((ent) => {
+              const pNum = parseInt(ent.target.dataset.page, 10);
+              const item = orgState.vPages[pNum];
+              if (!item) return;
+              if (ent.isIntersecting) {
+                renderOrgVPage(item);
+              } else if (item.rendered && Math.abs(pNum - orgState.currentPreviewPage) > 4) {
+                item.rendered = false;
+                item.canvas.width = 1;
+                item.canvas.height = 1;
+              }
+            });
+          }, { root: orgCanvasWrap, rootMargin: "420px 0px" });
+        }
+
+        for (let p = 1; p <= total; p++) {
+          const wrap = document.createElement("div");
+          wrap.className = "vscroll-page-wrap" + (p === orgState.currentPreviewPage ? " current-pg" : "");
+          wrap.dataset.page = String(p);
+          wrap.style.width = `${estW}px`;
+          wrap.style.height = `${estH}px`;
+          const cvs = document.createElement("canvas");
+          cvs.className = "vscroll-pdf";
+          wrap.appendChild(cvs);
+          orgVScrollHost.appendChild(wrap);
+
+          const entry = { pageNum: p, wrap, canvas: cvs, rendered: false, rendering: false };
+          orgState.vPages[p] = entry;
+          if (orgState.vObserver) orgState.vObserver.observe(wrap);
+          else renderOrgVPage(entry);
+        }
+        orgPreviewInfo.textContent = `Organized Preview (${total} pages)`;
+        if (orgState.currentPreviewPage > 1 && orgState.vPages[orgState.currentPreviewPage]) {
+          orgState.vPages[orgState.currentPreviewPage].wrap.scrollIntoView({ behavior: "auto", block: "start" });
+        }
+      } else {
+        orgCanvasWrap.classList.remove("vscroll-active");
+        orgPreviewCanvas.style.display = "block";
+        const pObj = orgState.pages[orgState.currentPreviewPage - 1];
+        const maxW = Math.min(Math.max(220, orgCanvasWrap.clientWidth - 22), Math.max(220, document.documentElement.clientWidth - 76));
+        const res = await renderOrganizedPageToCanvas(pObj, orgPreviewCanvas, maxW, marginPt, Math.min(window.devicePixelRatio || 1, 1.5));
+        if (gen !== orgState.previewGen || !res) return;
+        orgPreviewInfo.textContent = `Page ${orgState.currentPreviewPage} (Orig p.${pObj.origPage}${pObj.crop ? " • Cropped" : ""}): ${Math.round(res.totalW)} × ${Math.round(res.totalH)} pt`;
+      }
+    }
+
+    orgScrollToggleBtn.addEventListener("click", () => {
+      orgState.scrollMode = orgState.scrollMode === "vertical" ? "single" : "vertical";
+      renderOrgPreview();
+    });
+
+    orgCanvasWrap.addEventListener("scroll", () => {
+      if (orgState.scrollMode !== "vertical" || !orgState.pages.length) return;
+      const wrapRect = orgCanvasWrap.getBoundingClientRect();
+      const midY = wrapRect.top + wrapRect.height * 0.42;
+      let bestPage = orgState.currentPreviewPage;
+      let bestDist = Infinity;
+      for (let p = 1; p <= orgState.pages.length; p++) {
+        const entry = orgState.vPages[p];
+        if (!entry) continue;
+        const r = entry.wrap.getBoundingClientRect();
+        const d = Math.abs((r.top + r.bottom) / 2 - midY);
+        if (d < bestDist) { bestDist = d; bestPage = p; }
+      }
+      if (bestPage !== orgState.currentPreviewPage) {
+        orgState.currentPreviewPage = bestPage;
+        orgJumpInput.value = bestPage;
+        orgPrevPage.disabled = bestPage <= 1;
+        orgNextPage.disabled = bestPage >= orgState.pages.length;
+        Object.keys(orgState.vPages).forEach((k) => {
+          const e = orgState.vPages[k];
+          if (e && e.wrap) e.wrap.classList.toggle("current-pg", e.pageNum === bestPage);
+        });
+      }
+      flashScrollPill(orgScrollPill, `${orgState.currentPreviewPage} / ${orgState.pages.length}`, orgState, "scrollPillTimer");
+    }, { passive: true });
+
+    function jumpOrgPreviewPage(val) {
+      const total = orgState.pages.length;
+      if (!total) return;
+      const p = parseInt(val, 10);
+      if (isNaN(p)) { orgJumpInput.value = orgState.currentPreviewPage; return; }
+      const target = Math.max(1, Math.min(total, p));
+      orgState.currentPreviewPage = target;
+      orgJumpInput.value = target;
+      if (orgState.scrollMode === "vertical" && orgState.vPages[target]) {
+        orgState.vPages[target].wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+        flashScrollPill(orgScrollPill, `${target} / ${total}`, orgState, "scrollPillTimer");
+      } else {
+        renderOrgPreview();
+      }
+    }
+
+    orgPrevPage.addEventListener("click", () => {
+      if (orgState.currentPreviewPage > 1) jumpOrgPreviewPage(orgState.currentPreviewPage - 1);
+    });
+    orgNextPage.addEventListener("click", () => {
+      if (orgState.currentPreviewPage < orgState.pages.length) jumpOrgPreviewPage(orgState.currentPreviewPage + 1);
+    });
+    orgJumpInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); jumpOrgPreviewPage(orgJumpInput.value); orgJumpInput.blur(); }
+    });
+    orgJumpInput.addEventListener("change", () => jumpOrgPreviewPage(orgJumpInput.value));
+    orgJumpInput.addEventListener("blur", () => jumpOrgPreviewPage(orgJumpInput.value));
+
+    // Also update live preview when Organize white margin changes
+    orgMarginEnabled.addEventListener("change", () => scheduleOrgPreview());
+    orgMarginSize.addEventListener("input", () => scheduleOrgPreview());
+    document.querySelectorAll(".org-m-preset").forEach((b) => {
+      b.addEventListener("click", () => scheduleOrgPreview());
+    });
+
+    // ---- Organize PDF Export (Vector Crop for Rect/Auto, HD Warp for Free 4-Corner) ----
+    function mapVisualCropToPdfUserBox(x1, y1, x2, y2, W, H, totalRotCw) {
+      function mapPt(vx, vy) {
+        let ux = vx, uy = vy;
+        if (totalRotCw === 90) { ux = vy; uy = 1 - vx; }
+        else if (totalRotCw === 180) { ux = 1 - vx; uy = 1 - vy; }
+        else if (totalRotCw === 270) { ux = 1 - vy; uy = vx; }
+        return { px: ux * W, py: (1 - uy) * H };
+      }
+      const pA = mapPt(x1, y1);
+      const pB = mapPt(x2, y2);
+      return {
+        left: Math.max(0, Math.min(pA.px, pB.px)),
+        right: Math.min(W, Math.max(pA.px, pB.px)),
+        bottom: Math.max(0, Math.min(pA.py, pB.py)),
+        top: Math.min(H, Math.max(pA.py, pB.py))
+      };
     }
 
     orgDownloadBtn.addEventListener("click", async () => {
@@ -6168,7 +7044,69 @@
             lastYield = performance.now();
           }
           const pObj = orgState.pages[i];
-          await appendPageWithOptionalMargin(outDoc, srcDoc, pObj.origPage - 1, pObj.rot, marginPt);
+          if (!pObj.crop) {
+            await appendPageWithOptionalMargin(outDoc, srcDoc, pObj.origPage - 1, pObj.rot, marginPt);
+          } else if (pObj.crop.mode === "free") {
+            // High-res perspective warp for 4-corner Free Crop
+            const jsPage = await orgState.pdfJsDoc.getPage(pObj.origPage);
+            const totalRot = (((jsPage.rotate || 0) + (pObj.rot || 0)) % 360 + 360) % 360;
+            const baseVp = jsPage.getViewport({ scale: 1.0, rotation: totalRot });
+            const hdScale = Math.min(2.8, 1900 / Math.max(1, baseVp.width, baseVp.height));
+            const hdVp = jsPage.getViewport({ scale: hdScale, rotation: totalRot });
+            const off = document.createElement("canvas");
+            off.width = Math.max(1, Math.round(hdVp.width));
+            off.height = Math.max(1, Math.round(hdVp.height));
+            const oCtx = off.getContext("2d");
+            oCtx.fillStyle = "#ffffff";
+            oCtx.fillRect(0, 0, off.width, off.height);
+            await jsPage.render({ canvasContext: oCtx, viewport: hdVp }).promise;
+            try { jsPage.cleanup(); } catch {}
+
+            const warped = perspectiveWarpCanvas(off, pObj.crop.pts);
+            off.width = 0; off.height = 0;
+            if (warped) {
+              const jpgBlob = await new Promise((res) => warped.toBlob(res, "image/jpeg", 0.93));
+              const wW = warped.width, wH = warped.height;
+              warped.width = 0; warped.height = 0;
+              const jpgBytes = new Uint8Array(await jpgBlob.arrayBuffer());
+              const img = await outDoc.embedJpg(jpgBytes);
+              const targetW = Math.min(baseVp.width, 595.28);
+              const targetH = targetW * (wH / Math.max(1, wW));
+              const newPage = outDoc.addPage([targetW + 2 * marginPt, targetH + 2 * marginPt]);
+              newPage.drawImage(img, { x: marginPt, y: marginPt, width: targetW, height: targetH });
+            } else {
+              await appendPageWithOptionalMargin(outDoc, srcDoc, pObj.origPage - 1, pObj.rot, marginPt);
+            }
+          } else {
+            // 100% Vector Rectangular / Auto Crop via pdf-lib embedPage boundingBox
+            const srcPage = srcDoc.getPage(pObj.origPage - 1);
+            const { width: W, height: H } = srcPage.getSize();
+            const origRot = (srcPage.getRotation().angle || 0);
+            const totalCw = (((origRot + (pObj.rot || 0)) % 360) + 360) % 360;
+
+            const x1 = Math.max(0, Math.min(1, pObj.crop.pts[0].x));
+            const y1 = Math.max(0, Math.min(1, pObj.crop.pts[0].y));
+            const x2 = Math.max(x1 + 0.02, Math.min(1, pObj.crop.pts[2].x));
+            const y2 = Math.max(y1 + 0.02, Math.min(1, pObj.crop.pts[2].y));
+
+            const box = mapVisualCropToPdfUserBox(x1, y1, x2, y2, W, H, totalCw);
+            const embedded = await outDoc.embedPage(srcPage, box);
+            const ew = embedded.width, eh = embedded.height;
+
+            if (totalCw === 90) {
+              const newPage = outDoc.addPage([eh + 2 * marginPt, ew + 2 * marginPt]);
+              newPage.drawPage(embedded, { x: marginPt, y: marginPt + ew, width: ew, height: eh, rotate: PDFLib.degrees(-90) });
+            } else if (totalCw === 180) {
+              const newPage = outDoc.addPage([ew + 2 * marginPt, eh + 2 * marginPt]);
+              newPage.drawPage(embedded, { x: marginPt + ew, y: marginPt + eh, width: ew, height: eh, rotate: PDFLib.degrees(180) });
+            } else if (totalCw === 270) {
+              const newPage = outDoc.addPage([eh + 2 * marginPt, ew + 2 * marginPt]);
+              newPage.drawPage(embedded, { x: marginPt + eh, y: marginPt, width: ew, height: eh, rotate: PDFLib.degrees(90) });
+            } else {
+              const newPage = outDoc.addPage([ew + 2 * marginPt, eh + 2 * marginPt]);
+              newPage.drawPage(embedded, { x: marginPt, y: marginPt, width: ew, height: eh });
+            }
+          }
         }
 
         const outBytes = await outDoc.save();
