@@ -1948,7 +1948,7 @@
             </div>
 
             <div class="control-group" style="margin-bottom:0;">
-              <label class="field-label">Remaining Pages of Main PDF</label>
+              <label class="field-label">Remaining Pages (All PDFs)</label>
               <div class="segmented" id="insRemainGroup">
                 <button type="button" class="active" data-val="keep">Keep Remaining (Normal Order)</button>
                 <button type="button" data-val="drop">Exclude Remaining Pages</button>
@@ -1976,7 +1976,11 @@
           <div class="divider"></div>
           <div class="card-title">
             <span>3. Final Merge Sequence</span>
-            <span class="val-tag" id="mergeTotalPagesTag">0 pages</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span class="val-tag" id="mergeTotalPagesTag">0 pages</span>
+              <button type="button" class="btn-sm" id="mergeUndoBtn" style="display:none; padding:4px 8px;" title="Undo last sequence change">↶ Undo</button>
+              <button type="button" class="btn-sm" id="mergeResetSeqBtn" style="padding:4px 8px;" title="Reset all PDFs to original order">↺ Reset</button>
+            </div>
           </div>
           <div class="merge-add-bar">
             <select id="mergeAddPdfSelect" aria-label="Select PDF to add as block"></select>
@@ -5007,6 +5011,7 @@
     const mergeState = {
       files: [],   // { id, label, name, bytes, pageCount }
       blocks: [],  // { id, fileId, rangeStr }
+      history: [],
       nextFileId: 1,
       nextBlockId: 1,
       remainMode: "keep" // "keep" | "drop"
@@ -5083,6 +5088,7 @@
     mergeClearAllBtn.addEventListener("click", () => {
       mergeState.files = [];
       mergeState.blocks = [];
+      mergeState.history = [];
       renderMergeUI();
     });
 
@@ -5141,6 +5147,7 @@
       }
 
       // 3. Render Merge Sequence Blocks
+      updateMergeUndoBtn();
       renderMergeBlocks();
     }
 
@@ -5238,6 +5245,58 @@
       showToast("Block added!");
     });
 
+    const mergeUndoBtn = document.getElementById("mergeUndoBtn");
+    const mergeResetSeqBtn = document.getElementById("mergeResetSeqBtn");
+
+    function updateMergeUndoBtn() {
+      mergeUndoBtn.style.display = mergeState.history.length ? "inline-block" : "none";
+    }
+
+    function pushMergeHistory() {
+      mergeState.history.push(mergeState.blocks.map((b) => ({ ...b })));
+      if (mergeState.history.length > 25) mergeState.history.shift();
+      updateMergeUndoBtn();
+    }
+
+    function formatPageRangeCompact(pages) {
+      if (!pages || !pages.length) return "";
+      const parts = [];
+      let start = pages[0];
+      let prev = pages[0];
+      for (let i = 1; i < pages.length; i++) {
+        const cur = pages[i];
+        if (cur === prev + 1) {
+          prev = cur;
+        } else {
+          parts.push(start === prev ? `${start}` : `${start}-${prev}`);
+          start = cur;
+          prev = cur;
+        }
+      }
+      parts.push(start === prev ? `${start}` : `${start}-${prev}`);
+      return parts.join(", ");
+    }
+
+    mergeUndoBtn.addEventListener("click", () => {
+      if (!mergeState.history.length) return;
+      mergeState.blocks = mergeState.history.pop();
+      updateMergeUndoBtn();
+      renderMergeBlocks();
+      showToast("Merge sequence undone");
+    });
+
+    mergeResetSeqBtn.addEventListener("click", () => {
+      if (!mergeState.files.length) return;
+      pushMergeHistory();
+      mergeState.blocks = mergeState.files.map((f) => ({
+        id: mergeState.nextBlockId++,
+        fileId: f.id,
+        rangeStr: "all"
+      }));
+      renderMergeBlocks();
+      showToast("Sequence reset to all PDFs");
+    });
+
     document.getElementById("applyInsertBtn").addEventListener("click", () => {
       const baseId = parseInt(insBasePdf.value, 10);
       const insertId = parseInt(insInsertPdf.value, 10);
@@ -5245,47 +5304,129 @@
       const insFile = mergeState.files.find((f) => f.id === insertId);
       if (!baseFile || !insFile) return;
 
-      const insRange = insInsertRange.value.trim() || "all";
-      const newBlocks = [];
+      const insRangeRaw = insInsertRange.value.trim() || "all";
+      const insPages = parsePageRangeOrdered(insRangeRaw, insFile.pageCount);
+      if (!insPages.length) {
+        return showToast(`No valid pages in Insert Range (1–${insFile.pageCount})`);
+      }
+      const insRangeFormatted = formatPageRangeCompact(insPages);
 
       if (mergeState.remainMode === "keep") {
         let afterP = parseInt(insAfterPage.value, 10);
         if (isNaN(afterP)) afterP = 0;
         afterP = Math.max(0, Math.min(baseFile.pageCount, afterP));
 
-        if (afterP >= 1) {
-          newBlocks.push({
-            id: mergeState.nextBlockId++,
-            fileId: baseFile.id,
-            rangeStr: afterP === 1 ? "1" : `1-${afterP}`
-          });
+        const insPageSet = new Set(insPages);
+        if (baseFile.id === insFile.id && afterP > 0 && insPageSet.has(afterP)) {
+          return showToast("Target page cannot be inside the inserted range");
         }
-        newBlocks.push({
-          id: mergeState.nextBlockId++,
-          fileId: insFile.id,
-          rangeStr: insRange
+
+        pushMergeHistory();
+
+        // Start from current sequence; if target base page is missing (e.g. after Exclude mode),
+        // seed from all uploaded PDFs so Keep Remaining works cleanly.
+        let working = mergeState.blocks.map((b) => ({ ...b }));
+        const hasTargetBase = working.some((b) => {
+          if (b.fileId !== baseFile.id) return false;
+          const bPages = parsePageRangeOrdered(b.rangeStr, baseFile.pageCount);
+          return afterP === 0 ? bPages.length > 0 : bPages.includes(afterP);
         });
-        if (afterP < baseFile.pageCount) {
-          const nextStart = afterP + 1;
-          newBlocks.push({
+        if (!hasTargetBase) {
+          working = mergeState.files.map((f) => ({
             id: mergeState.nextBlockId++,
-            fileId: baseFile.id,
-            rangeStr: nextStart === baseFile.pageCount ? `${nextStart}` : `${nextStart}-${baseFile.pageCount}`
+            fileId: f.id,
+            rangeStr: "all"
+          }));
+        }
+
+        // Step 1: Remove inserted pages from any existing blocks of insFile (prevent duplicates, preserve remaining)
+        const cleaned = [];
+        for (const blk of working) {
+          if (blk.fileId === insFile.id) {
+            const bPages = parsePageRangeOrdered(blk.rangeStr, insFile.pageCount);
+            const remPages = bPages.filter((p) => !insPageSet.has(p));
+            if (remPages.length > 0) {
+              cleaned.push({
+                id: blk.id,
+                fileId: blk.fileId,
+                rangeStr: formatPageRangeCompact(remPages)
+              });
+            }
+          } else {
+            cleaned.push(blk);
+          }
+        }
+
+        // Step 2: Insert insPages into baseFile at afterP (splitting the matching base block if needed)
+        const finalBlocks = [];
+        let inserted = false;
+        for (const blk of cleaned) {
+          if (!inserted && blk.fileId === baseFile.id) {
+            const bPages = parsePageRangeOrdered(blk.rangeStr, baseFile.pageCount);
+            if (afterP === 0) {
+              finalBlocks.push({
+                id: mergeState.nextBlockId++,
+                fileId: insFile.id,
+                rangeStr: insRangeFormatted
+              });
+              finalBlocks.push(blk);
+              inserted = true;
+              continue;
+            }
+            const splitIdx = bPages.indexOf(afterP);
+            if (splitIdx !== -1) {
+              const beforePages = bPages.slice(0, splitIdx + 1);
+              const afterPages = bPages.slice(splitIdx + 1);
+              if (beforePages.length > 0) {
+                finalBlocks.push({
+                  id: mergeState.nextBlockId++,
+                  fileId: baseFile.id,
+                  rangeStr: formatPageRangeCompact(beforePages)
+                });
+              }
+              finalBlocks.push({
+                id: mergeState.nextBlockId++,
+                fileId: insFile.id,
+                rangeStr: insRangeFormatted
+              });
+              if (afterPages.length > 0) {
+                finalBlocks.push({
+                  id: mergeState.nextBlockId++,
+                  fileId: baseFile.id,
+                  rangeStr: formatPageRangeCompact(afterPages)
+                });
+              }
+              inserted = true;
+              continue;
+            }
+          }
+          finalBlocks.push(blk);
+        }
+
+        if (!inserted) {
+          finalBlocks.push({
+            id: mergeState.nextBlockId++,
+            fileId: insFile.id,
+            rangeStr: insRangeFormatted
           });
         }
+
+        mergeState.blocks = finalBlocks;
       } else {
+        pushMergeHistory();
         const beforeStr = insBaseBeforeRange.value.trim();
         const afterStr = insBaseAfterRange.value.trim();
+        const newBlocks = [];
         if (beforeStr) {
           newBlocks.push({ id: mergeState.nextBlockId++, fileId: baseFile.id, rangeStr: beforeStr });
         }
-        newBlocks.push({ id: mergeState.nextBlockId++, fileId: insFile.id, rangeStr: insRange });
+        newBlocks.push({ id: mergeState.nextBlockId++, fileId: insFile.id, rangeStr: insRangeFormatted });
         if (afterStr) {
           newBlocks.push({ id: mergeState.nextBlockId++, fileId: baseFile.id, rangeStr: afterStr });
         }
+        mergeState.blocks = newBlocks;
       }
 
-      mergeState.blocks = newBlocks;
       renderMergeBlocks();
       showToast("Merge sequence updated!");
     });
