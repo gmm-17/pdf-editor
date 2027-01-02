@@ -1547,6 +1547,10 @@
               <button type="button" class="btn-sm" id="clearTextBtn">Clear</button>
             </div>
             <div class="preset-list" id="presetList"></div>
+            <div style="margin-top:8px;">
+              <label class="field-label" for="headerUrl">🔗 Hyperlink URL (Optional)</label>
+              <input type="text" id="headerUrl" placeholder="https://example.com (makes header clickable)" />
+            </div>
           </div>
 
           <div class="control-group">
@@ -1576,6 +1580,7 @@
               <div class="style-toggles">
                 <button type="button" class="toggle-btn active" id="boldBtn">B</button>
                 <button type="button" class="toggle-btn" id="italicBtn" style="font-style:italic;">I</button>
+                <button type="button" class="toggle-btn" id="underlineBtn" style="text-decoration:underline;">U</button>
               </div>
             </div>
           </div>
@@ -1675,6 +1680,10 @@
             <div class="control-group" id="textContentGroup">
               <label class="field-label" for="freeTextInput">Text Content</label>
               <input type="text" id="freeTextInput" placeholder="Type anything..." />
+              <div style="margin-top:8px;">
+                <label class="field-label" for="freeUrlInput">🔗 Hyperlink URL (Optional)</label>
+                <input type="text" id="freeUrlInput" placeholder="https://example.com (makes text clickable)" />
+              </div>
             </div>
 
             <!-- Image-only preview & replace -->
@@ -1718,6 +1727,7 @@
                 <div class="style-toggles">
                   <button type="button" class="toggle-btn" id="freeBoldBtn">B</button>
                   <button type="button" class="toggle-btn" id="freeItalicBtn" style="font-style:italic;">I</button>
+                  <button type="button" class="toggle-btn" id="freeUnderlineBtn" style="text-decoration:underline;">U</button>
                 </div>
               </div>
             </div>
@@ -2334,6 +2344,7 @@
                   <div class="style-toggles">
                     <button type="button" class="toggle-btn" id="pnBoldBtn">B</button>
                     <button type="button" class="toggle-btn" id="pnItalicBtn" style="font-style:italic;">I</button>
+                    <button type="button" class="toggle-btn" id="pnUnderlineBtn" style="text-decoration:underline;">U</button>
                   </div>
                 </div>
               </div>
@@ -2471,6 +2482,8 @@
       fontFamily: "Times",
       bold: true,
       italic: false,
+      underline: false,
+      headerUrl: "",
       fontSize: 14,
       headerOpacity: 100,
       color: "#000000",
@@ -2526,6 +2539,7 @@
     // Header DOM refs
     const headerEnabledCheckbox = document.getElementById("headerEnabled");
     const headerTextInput = document.getElementById("headerText");
+    const headerUrlInput = document.getElementById("headerUrl");
     const headerScopeGroup = document.getElementById("headerScopeGroup");
     const headerRangeBox = document.getElementById("headerRangeBox");
     const headerPageRangeInput = document.getElementById("headerPageRange");
@@ -2533,6 +2547,7 @@
     const fontFamilySelect = document.getElementById("fontFamily");
     const boldBtn = document.getElementById("boldBtn");
     const italicBtn = document.getElementById("italicBtn");
+    const underlineBtn = document.getElementById("underlineBtn");
     const fontSizeSlider = document.getElementById("fontSize");
     const fontSizeVal = document.getElementById("fontSizeVal");
     const headerOpacitySlider = document.getElementById("headerOpacity");
@@ -2568,6 +2583,7 @@
     const freeImgWidth = document.getElementById("freeImgWidth");
     const freeImgWidthVal = document.getElementById("freeImgWidthVal");
     const freeTextInput = document.getElementById("freeTextInput");
+    const freeUrlInput = document.getElementById("freeUrlInput");
     const scopeSingleBtn = document.getElementById("scopeSingleBtn");
     const scopeAllBtn = document.getElementById("scopeAllBtn");
     const scopeRangeBtn = document.getElementById("scopeRangeBtn");
@@ -2577,6 +2593,7 @@
     const freeFontFamily = document.getElementById("freeFontFamily");
     const freeBoldBtn = document.getElementById("freeBoldBtn");
     const freeItalicBtn = document.getElementById("freeItalicBtn");
+    const freeUnderlineBtn = document.getElementById("freeUnderlineBtn");
     const freeFontSize = document.getElementById("freeFontSize");
     const freeFontSizeVal = document.getElementById("freeFontSizeVal");
     const freeOpacity = document.getElementById("freeOpacity");
@@ -3112,6 +3129,19 @@
           xCanvas = (pageInfo.widthPt / 2) * scale;
         }
         ctx.fillText(state.text, xCanvas, yCanvas);
+        if (state.underline && state.text.trim()) {
+          const tw = ctx.measureText(state.text).width;
+          let ux = xCanvas;
+          if (state.hAlign === "center") ux = xCanvas - tw / 2;
+          else if (state.hAlign === "right") ux = xCanvas - tw;
+          const uy = yCanvas + Math.max(1.5, state.fontSize * 0.14 * scale);
+          ctx.strokeStyle = state.color;
+          ctx.lineWidth = Math.max(0.8, state.fontSize * 0.07 * scale);
+          ctx.beginPath();
+          ctx.moveTo(ux, uy);
+          ctx.lineTo(ux + tw, uy);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -3158,6 +3188,15 @@
           ctx.textAlign = "left";
           ctx.textBaseline = "alphabetic";
           ctx.fillText(displayStr, -textW / 2, capH / 2);
+          if (item.underline && item.text && item.text.trim()) {
+            const uy = capH / 2 + Math.max(1.5, item.fontSize * 0.14 * scale);
+            ctx.strokeStyle = item.color;
+            ctx.lineWidth = Math.max(0.8, item.fontSize * 0.07 * scale);
+            ctx.beginPath();
+            ctx.moveTo(-textW / 2, uy);
+            ctx.lineTo(textW / 2, uy);
+            ctx.stroke();
+          }
 
           if (item.id === state.selectedId) {
             ctx.globalAlpha = 1;
@@ -3299,6 +3338,8 @@
         fontFamily: "Times",
         bold: true,
         italic: false,
+        underline: false,
+        url: "",
         fontSize: 18,
         opacity: 100,
         color: "#000000",
@@ -3628,7 +3669,7 @@
         } else {
           row.innerHTML = `
             <div class="layer-meta">
-              <div class="layer-text">${escapeHtml(item.text || "(Empty)")}</div>
+              <div class="layer-text">${item.url && item.url.trim() ? "🔗 " : ""}${escapeHtml(item.text || "(Empty)")}</div>
               <div class="layer-sub">${item.fontSize}pt • ${item.opacity}% opacity${item.rotation ? ` • ${item.rotation}°` : ""}</div>
             </div>
             <span class="scope-pill ${item.scope}">${escapeHtml(scopeLabel)}</span>
@@ -3696,9 +3737,11 @@
         freeImgWidthVal.textContent = `${item.widthPct}%`;
       } else {
         freeTextInput.value = item.text;
+        freeUrlInput.value = item.url || "";
         freeFontFamily.value = item.fontFamily;
         freeBoldBtn.classList.toggle("active", item.bold);
         freeItalicBtn.classList.toggle("active", item.italic);
+        freeUnderlineBtn.classList.toggle("active", !!item.underline);
 
         freeFontSize.value = item.fontSize;
         freeFontSizeVal.textContent = `${item.fontSize} pt`;
@@ -3728,6 +3771,13 @@
       item.text = e.target.value;
       renderLayerList();
       drawOverlay();
+    });
+
+    freeUrlInput.addEventListener("input", (e) => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.url = e.target.value;
+      renderLayerList();
     });
 
     scopeSingleBtn.addEventListener("click", () => {
@@ -3793,6 +3843,14 @@
       if (!item) return;
       item.italic = !item.italic;
       freeItalicBtn.classList.toggle("active", item.italic);
+      drawOverlay();
+    });
+
+    freeUnderlineBtn.addEventListener("click", () => {
+      const item = getSelectedItem();
+      if (!item) return;
+      item.underline = !item.underline;
+      freeUnderlineBtn.classList.toggle("active", item.underline);
       drawOverlay();
     });
 
@@ -3905,6 +3963,8 @@
             fontFamily: item.fontFamily,
             bold: item.bold,
             italic: item.italic,
+            underline: !!item.underline,
+            url: item.url || "",
             fontSize: item.fontSize,
             opacity: item.opacity,
             color: item.color,
@@ -3971,6 +4031,14 @@
       state.italic = !state.italic;
       italicBtn.classList.toggle("active", state.italic);
       drawOverlay();
+    });
+    underlineBtn.addEventListener("click", () => {
+      state.underline = !state.underline;
+      underlineBtn.classList.toggle("active", state.underline);
+      drawOverlay();
+    });
+    headerUrlInput.addEventListener("input", (e) => {
+      state.headerUrl = e.target.value;
     });
     fontSizeSlider.addEventListener("input", (e) => {
       state.fontSize = parseFloat(e.target.value);
@@ -4116,8 +4184,40 @@
       }
     }
 
-    async function renderTextToPng(pdfDoc, text, family, bold, italic, fontSize, color, cache) {
-      const cacheKey = JSON.stringify([text, family, bold, italic, fontSize, color]);
+    function normalizeUrl(raw) {
+      const s = String(raw || "").trim();
+      if (!s) return "";
+      if (/^(https?:|mailto:|tel:)/i.test(s)) return s;
+      return "https://" + s;
+    }
+
+    function addPdfLinkAnnotation(pdfDoc, page, rect, rawUrl) {
+      const url = normalizeUrl(rawUrl);
+      if (!url) return;
+      const annotsKey = PDFLib.PDFName.of("Annots");
+      let annotsArr = page.node.lookupMaybe(annotsKey, PDFLib.PDFArray);
+      if (!annotsArr) {
+        annotsArr = pdfDoc.context.obj([]);
+        page.node.set(annotsKey, annotsArr);
+      }
+      const linkAnnot = pdfDoc.context.register(
+        pdfDoc.context.obj({
+          Type: "Annot",
+          Subtype: "Link",
+          Rect: rect,
+          Border: [0, 0, 0],
+          A: {
+            Type: "Action",
+            S: "URI",
+            URI: PDFLib.PDFString.of(url)
+          }
+        })
+      );
+      annotsArr.push(linkAnnot);
+    }
+
+    async function renderTextToPng(pdfDoc, text, family, bold, italic, fontSize, color, cache, underline = false) {
+      const cacheKey = JSON.stringify([text, family, bold, italic, fontSize, color, !!underline]);
       if (cache[cacheKey]) return cache[cacheKey];
 
       const measureCanvas = document.createElement("canvas");
@@ -4150,6 +4250,15 @@
       ctx.textAlign = "left";
       ctx.textBaseline = "alphabetic";
       ctx.fillText(text, padX, padTop + ascent);
+      if (underline && text.trim()) {
+        const uy = padTop + ascent + Math.max(1.2, fontSize * 0.14);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(0.8, fontSize * 0.07);
+        ctx.beginPath();
+        ctx.moveTo(padX, uy);
+        ctx.lineTo(padX + textW, uy);
+        ctx.stroke();
+      }
 
       const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
@@ -4248,6 +4357,7 @@
 
             const y = computeHeaderBaselineY_PDF(pageInfo);
 
+            let hLinkRect = null;
             if (canEncodeWithStandardFont(hFont, state.text)) {
               const textWidth = hFont.widthOfTextAtSize(state.text, state.fontSize);
               let x;
@@ -4263,9 +4373,20 @@
                 color: hexToRgb(state.color),
                 opacity: state.headerOpacity / 100
               });
+              if (state.underline && state.text.trim()) {
+                const uy = y - Math.max(1.5, state.fontSize * 0.14);
+                page.drawLine({
+                  start: { x, y: uy },
+                  end: { x: x + textWidth, y: uy },
+                  thickness: Math.max(0.8, state.fontSize * 0.07),
+                  color: hexToRgb(state.color),
+                  opacity: state.headerOpacity / 100
+                });
+              }
+              hLinkRect = [x, Math.max(0, y - state.fontSize * 0.25), x + textWidth, y + state.fontSize * 0.9];
             } else {
               const rendered = await renderTextToPng(
-                pdfDoc, state.text, state.fontFamily, state.bold, state.italic, state.fontSize, state.color, pngCache
+                pdfDoc, state.text, state.fontFamily, state.bold, state.italic, state.fontSize, state.color, pngCache, state.underline
               );
               let imgX;
               if (state.hAlign === "left") imgX = state.sidePadding - rendered.padX;
@@ -4280,6 +4401,10 @@
                 height: rendered.logicalH,
                 opacity: state.headerOpacity / 100
               });
+              hLinkRect = [imgX + rendered.padX, Math.max(0, imgY), imgX + rendered.padX + rendered.textW, imgY + rendered.logicalH];
+            }
+            if (state.headerUrl && state.headerUrl.trim() && hLinkRect) {
+              addPdfLinkAnnotation(pdfDoc, page, hLinkRect, state.headerUrl);
             }
           }
 
@@ -4338,8 +4463,10 @@
             const fFont = await getFont(item.fontFamily, item.bold, item.italic);
             const capH = item.fontSize * 0.68;
 
+            let fBoxW = 0, fBoxH = item.fontSize * 1.15;
             if (canEncodeWithStandardFont(fFont, item.text)) {
               const textW = fFont.widthOfTextAtSize(item.text, item.fontSize);
+              fBoxW = textW;
               const dx = -textW / 2;
               const dy = -capH / 2;
               const x = cx + dx * Math.cos(theta) - dy * Math.sin(theta);
@@ -4354,10 +4481,26 @@
                 opacity: item.opacity / 100,
                 rotate: PDFLib.degrees(item.rotation)
               });
+              if (item.underline && item.text.trim()) {
+                const uOffY = -capH / 2 - Math.max(1.5, item.fontSize * 0.14);
+                const sx = cx + (-textW / 2) * Math.cos(theta) - uOffY * Math.sin(theta);
+                const sy = cy + (-textW / 2) * Math.sin(theta) + uOffY * Math.cos(theta);
+                const ex = cx + (textW / 2) * Math.cos(theta) - uOffY * Math.sin(theta);
+                const ey = cy + (textW / 2) * Math.sin(theta) + uOffY * Math.cos(theta);
+                page.drawLine({
+                  start: { x: sx, y: sy },
+                  end: { x: ex, y: ey },
+                  thickness: Math.max(0.8, item.fontSize * 0.07),
+                  color: hexToRgb(item.color),
+                  opacity: item.opacity / 100
+                });
+              }
             } else {
               const rendered = await renderTextToPng(
-                pdfDoc, item.text, item.fontFamily, item.bold, item.italic, item.fontSize, item.color, pngCache
+                pdfDoc, item.text, item.fontFamily, item.bold, item.italic, item.fontSize, item.color, pngCache, !!item.underline
               );
+              fBoxW = rendered.textW;
+              fBoxH = rendered.logicalH;
               const dx = -(rendered.padX + rendered.textW / 2);
               const dy = -capH / 2 - rendered.baselineFromBottom;
               const x = cx + dx * Math.cos(theta) - dy * Math.sin(theta);
@@ -4371,6 +4514,21 @@
                 opacity: item.opacity / 100,
                 rotate: PDFLib.degrees(item.rotation)
               });
+            }
+            if (item.url && item.url.trim() && fBoxW > 0) {
+              const hw = fBoxW / 2, hh = fBoxH / 2;
+              const corners = [[-hw, -hh], [hw, -hh], [hw, hh], [-hw, hh]].map(([lx, ly]) => [
+                cx + lx * Math.cos(theta) - ly * Math.sin(theta),
+                cy + lx * Math.sin(theta) + ly * Math.cos(theta)
+              ]);
+              const xs = corners.map((c) => c[0]);
+              const ys = corners.map((c) => c[1]);
+              addPdfLinkAnnotation(pdfDoc, page, [
+                Math.max(0, Math.min(...xs)),
+                Math.max(0, Math.min(...ys)),
+                Math.min(width, Math.max(...xs)),
+                Math.min(height, Math.max(...ys))
+              ], item.url);
             }
           }
         }
@@ -6451,6 +6609,7 @@
     const pnFontFamily = document.getElementById("pnFontFamily");
     const pnBoldBtn = document.getElementById("pnBoldBtn");
     const pnItalicBtn = document.getElementById("pnItalicBtn");
+    const pnUnderlineBtn = document.getElementById("pnUnderlineBtn");
     const pnFontSize = document.getElementById("pnFontSize");
     const pnFontSizeVal = document.getElementById("pnFontSizeVal");
     const pnOpacity = document.getElementById("pnOpacity");
@@ -7066,6 +7225,19 @@
         const yCanvas = (totalH - yPdf) * scale;
 
         ctx.fillText(label, xCanvas, yCanvas);
+        if (rule.underline && label.trim()) {
+          const tw = ctx.measureText(label).width;
+          let ux = xCanvas;
+          if (hPart === "center") ux = xCanvas - tw / 2;
+          else if (hPart === "right") ux = xCanvas - tw;
+          const uy = yCanvas + Math.max(1.2, rule.fontSize * 0.14 * scale);
+          ctx.strokeStyle = rule.color;
+          ctx.lineWidth = Math.max(0.8, rule.fontSize * 0.07 * scale);
+          ctx.beginPath();
+          ctx.moveTo(ux, uy);
+          ctx.lineTo(ux + tw, uy);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }
@@ -7080,6 +7252,7 @@
         fontFamily: "Times",
         bold: false,
         italic: false,
+        underline: false,
         fontSize: 11,
         opacity: 100,
         color: "#000000",
@@ -7140,6 +7313,7 @@
       pnFontFamily.value = r.fontFamily;
       pnBoldBtn.classList.toggle("active", r.bold);
       pnItalicBtn.classList.toggle("active", r.italic);
+      pnUnderlineBtn.classList.toggle("active", !!r.underline);
       pnFontSize.value = r.fontSize;
       pnFontSizeVal.textContent = `${r.fontSize} pt`;
       pnOpacity.value = r.opacity;
@@ -7226,6 +7400,12 @@
       const r = getSelectedPnRule(); if (!r) return;
       r.italic = !r.italic;
       pnItalicBtn.classList.toggle("active", r.italic);
+      scheduleDocPreview();
+    });
+    pnUnderlineBtn.addEventListener("click", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.underline = !r.underline;
+      pnUnderlineBtn.classList.toggle("active", r.underline);
       scheduleDocPreview();
     });
     pnFontSize.addEventListener("input", () => {
@@ -7612,9 +7792,19 @@
                   color: hexToRgb(rule.color),
                   opacity: rule.opacity / 100
                 });
+                if (rule.underline && label.trim()) {
+                  const uy = y - Math.max(1.2, rule.fontSize * 0.14);
+                  pdfPage.drawLine({
+                    start: { x, y: uy },
+                    end: { x: x + tw, y: uy },
+                    thickness: Math.max(0.8, rule.fontSize * 0.07),
+                    color: hexToRgb(rule.color),
+                    opacity: rule.opacity / 100
+                  });
+                }
               } else {
                 const rendered = await renderTextToPng(
-                  outDoc, label, rule.fontFamily, rule.bold, rule.italic, rule.fontSize, rule.color, pngCache
+                  outDoc, label, rule.fontFamily, rule.bold, rule.italic, rule.fontSize, rule.color, pngCache, !!rule.underline
                 );
                 let imgX;
                 if (hPart === "left") imgX = rule.edgePad - rendered.padX;
