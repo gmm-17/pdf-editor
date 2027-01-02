@@ -923,10 +923,10 @@
     .tool-nav {
       background: #131c31;
       border-bottom: 1px solid var(--border);
-      padding: 8px 12px;
+      padding: 8px 8px;
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 6px;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 5px;
       width: 100%;
     }
 
@@ -934,9 +934,9 @@
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--muted);
-      padding: 8px 4px;
+      padding: 7px 2px;
       border-radius: 9px;
-      font-size: 0.76rem;
+      font-size: 0.7rem;
       font-weight: 700;
       cursor: pointer;
       transition: all 0.15s;
@@ -1426,6 +1426,51 @@
       background: #fff;
     }
 
+    .pn-pos-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+    }
+
+    .pn-pos-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 6px 3px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pn-pos-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .doc-note-box {
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fde68a;
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.74rem;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .doc-note-box.show {
+      display: block;
+    }
+
   </style>
 </head>
 <body>
@@ -1439,16 +1484,19 @@
 
   <nav class="tool-nav" id="toolNav" aria-label="PDF Tools">
     <button type="button" class="tool-nav-btn active" data-tool="toolEdit">
-      <span class="t-ico">✏️</span><span>Edit / Mark</span>
+      <span class="t-ico">✏️</span><span>Edit</span>
     </button>
     <button type="button" class="tool-nav-btn" data-tool="toolImg2Pdf">
-      <span class="t-ico">🖼️</span><span>Image → PDF</span>
+      <span class="t-ico">🖼️</span><span>Img→PDF</span>
     </button>
     <button type="button" class="tool-nav-btn" data-tool="toolMerge">
-      <span class="t-ico">🔗</span><span>Merge PDF</span>
+      <span class="t-ico">🔗</span><span>Merge</span>
     </button>
     <button type="button" class="tool-nav-btn" data-tool="toolOrganize">
       <span class="t-ico">📑</span><span>Organize</span>
+    </button>
+    <button type="button" class="tool-nav-btn" data-tool="toolDoc2Pdf">
+      <span class="t-ico">📄</span><span>Doc→PDF</span>
     </button>
   </nav>
 
@@ -2139,6 +2187,219 @@
           ⬇ Save &amp; Download Organized PDF
         </button>
       </div>
+    </div>
+  </div>
+
+
+  <!-- ================= TOOL 5: DOC / FILE TO PDF + PAGE NUMBERS ================= -->
+  <div class="tool-section" id="toolDoc2Pdf">
+    <div class="tool-split-container">
+      <div class="controls-col" style="display:flex; flex-direction:column; gap:12px;">
+        <!-- 1. File Upload -->
+        <div class="card">
+          <div class="card-title">
+            <span>1. Select File to Convert</span>
+            <button type="button" class="btn-sm danger" id="docClearBtn" style="display:none;">Clear</button>
+          </div>
+          <label class="upload-zone" id="docDropZone">
+            <input type="file" id="docFileInput" accept=".pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,application/pdf,text/plain,text/csv" />
+            <div class="upload-icon">📄</div>
+            <div class="upload-text">Tap to choose PDF, Word, PPT, Excel, CSV or Text</div>
+            <div class="upload-sub">Supports .pdf, .docx, .pptx, .xlsx, .csv, .txt, .md — 100% Offline</div>
+          </label>
+          <div class="file-info" id="docFileInfo">
+            <span class="file-name" id="docFileName">No file</span>
+            <span class="val-tag" id="docPageCountBadge">0 pages</span>
+          </div>
+          <div class="doc-note-box" id="docOfficeNote">
+            ℹ️ Offline Office parser extracts text, headings, slides &amp; tables locally. For complex MS Office graphics/themes, use "Save as PDF" first and open that PDF here for white margin &amp; page numbers.
+          </div>
+        </div>
+
+        <!-- 2. Page Layout & White Margin -->
+        <div class="card">
+          <div class="card-title">2. Page Layout &amp; White Margin</div>
+
+          <div id="docLayoutOptions">
+            <div class="control-group">
+              <label class="field-label">Page Orientation (Docs / Text / Excel)</label>
+              <div class="segmented" id="docOrientGroup">
+                <button type="button" class="active" data-val="portrait">A4 Portrait</button>
+                <button type="button" data-val="landscape">A4 Landscape</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="field-label" for="docBaseFontSize">Document Font Size <span class="val-tag" id="docBaseFontSizeVal">12 pt</span></label>
+              <input type="range" id="docBaseFontSize" min="8" max="20" step="1" value="12" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="switch-row">
+              <div>
+                <span>Add White Margin (All 4 Sides)</span>
+                <small>Adds uniform white border around every page</small>
+              </div>
+              <input type="checkbox" id="docMarginEnabled" />
+            </label>
+            <div class="margin-panel" id="docMarginPanel" style="display:none;">
+              <label class="field-label" for="docMarginSize">Margin Thickness <span class="val-tag" id="docMarginVal">36 pt</span></label>
+              <input type="range" id="docMarginSize" min="8" max="100" step="2" value="36" />
+              <div class="preset-pills">
+                <button type="button" class="btn-sm doc-m-preset" data-val="18">Thin (18 pt)</button>
+                <button type="button" class="btn-sm doc-m-preset" data-val="36">Medium (36 pt)</button>
+                <button type="button" class="btn-sm doc-m-preset" data-val="60">Wide (60 pt)</button>
+                <button type="button" class="btn-sm doc-m-preset" data-val="84">Extra (84 pt)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Page Numbers (Default OFF, Multi-Range Support) -->
+        <div class="card">
+          <div class="card-title">3. Page Numbers (Multi-Range)</div>
+
+          <div class="control-group">
+            <label class="switch-row">
+              <div>
+                <span>Enable Page Numbers</span>
+                <small>Add same or different positions per page range</small>
+              </div>
+              <input type="checkbox" id="docPnEnabled" />
+            </label>
+          </div>
+
+          <div id="docPnPanel" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+              <span style="font-size:0.78rem; color:var(--muted); font-weight:600;">Page Number Rules</span>
+              <button type="button" class="btn-sm" id="docPnAddRuleBtn" style="background:var(--accent); border-color:var(--accent); color:#fff;">+ Add Rule</button>
+            </div>
+            <div class="layer-list" id="docPnRuleList"></div>
+
+            <!-- Selected Rule Inspector -->
+            <div id="docPnInspector" style="display:none;">
+              <div class="divider"></div>
+              <div class="card-title" style="margin-bottom:8px;">
+                <span>Edit Selected Rule</span>
+                <button type="button" class="btn-sm danger" id="docPnDelRuleBtn">Delete Rule</button>
+              </div>
+
+              <div class="control-group row-2">
+                <div>
+                  <label class="field-label" for="pnRangeInput">Page Range</label>
+                  <input type="text" id="pnRangeInput" placeholder="all or 1-5, 8-end" />
+                </div>
+                <div>
+                  <label class="field-label" for="pnStartInput">Start Number</label>
+                  <input type="text" id="pnStartInput" inputmode="numeric" value="1" placeholder="1" />
+                </div>
+              </div>
+
+              <div class="control-group">
+                <label class="field-label">Position on Page</label>
+                <div class="pn-pos-grid" id="pnPosGroup">
+                  <button type="button" class="pn-pos-btn" data-val="top-left">↖ Top Left</button>
+                  <button type="button" class="pn-pos-btn" data-val="top-center">↑ Top Center</button>
+                  <button type="button" class="pn-pos-btn" data-val="top-right">↗ Top Right</button>
+                  <button type="button" class="pn-pos-btn" data-val="bottom-left">↙ Bot Left</button>
+                  <button type="button" class="pn-pos-btn active" data-val="bottom-center">↓ Bot Center</button>
+                  <button type="button" class="pn-pos-btn" data-val="bottom-right">↘ Bot Right</button>
+                </div>
+              </div>
+
+              <div class="control-group">
+                <label class="field-label" for="pnFormatSelect">Number Format</label>
+                <select id="pnFormatSelect">
+                  <option value="num">1, 2, 3</option>
+                  <option value="page_num">Page 1, Page 2</option>
+                  <option value="num_slash">1 / N</option>
+                  <option value="page_of">Page 1 of N</option>
+                  <option value="roman_lower">i, ii, iii</option>
+                  <option value="roman_upper">I, II, III</option>
+                </select>
+              </div>
+
+              <div class="control-group row-2">
+                <div>
+                  <label class="field-label" for="pnFontFamily">Font</label>
+                  <select id="pnFontFamily">
+                    <option value="Times">Times New Roman</option>
+                    <option value="Helvetica">Helvetica / Arial</option>
+                    <option value="Courier">Courier</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="field-label">Style</label>
+                  <div class="style-toggles">
+                    <button type="button" class="toggle-btn" id="pnBoldBtn">B</button>
+                    <button type="button" class="toggle-btn" id="pnItalicBtn" style="font-style:italic;">I</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="control-group row-2">
+                <div>
+                  <label class="field-label" for="pnFontSize">Size <span class="val-tag" id="pnFontSizeVal">11 pt</span></label>
+                  <input type="range" id="pnFontSize" min="7" max="28" step="0.5" value="11" />
+                </div>
+                <div>
+                  <label class="field-label" for="pnOpacity">Opacity <span class="val-tag" id="pnOpacityVal">100%</span></label>
+                  <input type="range" id="pnOpacity" min="0" max="100" step="1" value="100" />
+                </div>
+              </div>
+
+              <div class="control-group">
+                <label class="field-label" for="pnEdgePad">Edge Distance <span class="val-tag" id="pnEdgePadVal">20 pt</span></label>
+                <input type="range" id="pnEdgePad" min="8" max="64" step="1" value="20" />
+              </div>
+
+              <div class="control-group">
+                <label class="field-label">Color <span class="val-tag" id="pnColorHex">#000000</span></label>
+                <div class="color-row" id="pnColorRow">
+                  <button type="button" class="color-swatch active" data-color="#000000" style="background:#000000;"></button>
+                  <button type="button" class="color-swatch" data-color="#475569" style="background:#475569;"></button>
+                  <button type="button" class="color-swatch" data-color="#1e3a8a" style="background:#1e3a8a;"></button>
+                  <button type="button" class="color-swatch" data-color="#b91c1c" style="background:#b91c1c;"></button>
+                  <button type="button" class="color-swatch" data-color="#047857" style="background:#047857;"></button>
+                  <input type="color" id="pnColorPicker" value="#000000" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <button type="button" class="btn-primary btn-success" id="docDownloadBtn" disabled>
+            ⬇ Convert &amp; Download PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Doc to PDF Live Preview -->
+      <section class="card preview-panel">
+        <div class="preview-header">
+          <div class="card-title" style="margin:0;">Final PDF Preview</div>
+          <div class="page-nav">
+            <button type="button" id="docPrevPage" disabled title="Previous Page">◀</button>
+            <div class="page-jump-wrap" title="Type page number to jump">
+              <input type="number" id="docJumpInput" class="page-jump-input" min="1" placeholder="—" disabled aria-label="Jump to doc page" />
+              <span class="page-total-label" id="docTotalLabel">/ —</span>
+            </div>
+            <button type="button" id="docNextPage" disabled title="Next Page">▶</button>
+          </div>
+        </div>
+        <div class="canvas-wrap" id="docCanvasWrap">
+          <div class="empty-preview" id="docEmptyPreview">
+            Upload a PDF, Word (.docx), PPT (.pptx), Excel (.xlsx), CSV, or Text file to preview here.<br />
+            White margins and multi-range page numbers update live!
+          </div>
+          <canvas id="docPreviewCanvas" class="preview-canvas-plain" style="display:none;"></canvas>
+        </div>
+        <div class="margin-status">
+          <span id="docPreviewInfo">Page: —</span>
+          <span id="docPreviewMarginInfo">White margin: Off</span>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -4155,6 +4416,8 @@
           renderI2pPreview();
         } else if (btn.dataset.tool === "toolMerge" && mergeState.files.length) {
           renderMergePreview();
+        } else if (btn.dataset.tool === "toolDoc2Pdf" && docState.totalPages > 0) {
+          renderDocPreview();
         }
       });
     });
@@ -6138,6 +6401,1252 @@
     });
     mergeJumpInput.addEventListener("change", () => jumpMergePage(mergeJumpInput.value));
     mergeJumpInput.addEventListener("blur", () => jumpMergePage(mergeJumpInput.value));
+
+    // =========================================================================
+    // TOOL 5: UNIVERSAL DOC / FILE TO PDF + WHITE MARGIN + MULTI-RANGE PAGE NUMBERS
+    // =========================================================================
+    const docState = {
+      fileType: "",        // "pdf" | "docx" | "pptx" | "xlsx" | "csv" | "txt"
+      fileName: "",
+      pdfBytes: null,
+      pdfJsDoc: null,
+      blocks: [],          // Parsed blocks for non-PDF docs
+      pages: [],           // Paginated page items for non-PDF docs
+      totalPages: 0,
+      currentPage: 1,
+      orientation: "portrait", // "portrait" | "landscape"
+      baseFontSize: 12,
+      previewGen: 0,
+      activeRenderTask: null,
+      previewTimer: null,
+
+      // Multi-Rule Page Numbers (Default OFF)
+      pnEnabled: false,
+      pnRules: [],
+      selectedPnId: null,
+      nextPnId: 1
+    };
+
+    const docDropZone = document.getElementById("docDropZone");
+    const docFileInput = document.getElementById("docFileInput");
+    const docClearBtn = document.getElementById("docClearBtn");
+    const docFileInfo = document.getElementById("docFileInfo");
+    const docFileName = document.getElementById("docFileName");
+    const docPageCountBadge = document.getElementById("docPageCountBadge");
+    const docOfficeNote = document.getElementById("docOfficeNote");
+    const docLayoutOptions = document.getElementById("docLayoutOptions");
+    const docBaseFontSize = document.getElementById("docBaseFontSize");
+    const docBaseFontSizeVal = document.getElementById("docBaseFontSizeVal");
+    const docMarginEnabled = document.getElementById("docMarginEnabled");
+    const docMarginSize = document.getElementById("docMarginSize");
+    const docPnEnabled = document.getElementById("docPnEnabled");
+    const docPnPanel = document.getElementById("docPnPanel");
+    const docPnRuleList = document.getElementById("docPnRuleList");
+    const docPnInspector = document.getElementById("docPnInspector");
+    const docDownloadBtn = document.getElementById("docDownloadBtn");
+
+    const pnRangeInput = document.getElementById("pnRangeInput");
+    const pnStartInput = document.getElementById("pnStartInput");
+    const pnFormatSelect = document.getElementById("pnFormatSelect");
+    const pnFontFamily = document.getElementById("pnFontFamily");
+    const pnBoldBtn = document.getElementById("pnBoldBtn");
+    const pnItalicBtn = document.getElementById("pnItalicBtn");
+    const pnFontSize = document.getElementById("pnFontSize");
+    const pnFontSizeVal = document.getElementById("pnFontSizeVal");
+    const pnOpacity = document.getElementById("pnOpacity");
+    const pnOpacityVal = document.getElementById("pnOpacityVal");
+    const pnEdgePad = document.getElementById("pnEdgePad");
+    const pnEdgePadVal = document.getElementById("pnEdgePadVal");
+    const pnColorPicker = document.getElementById("pnColorPicker");
+    const pnColorHex = document.getElementById("pnColorHex");
+
+    const docPreviewCanvas = document.getElementById("docPreviewCanvas");
+    const docEmptyPreview = document.getElementById("docEmptyPreview");
+    const docPrevPage = document.getElementById("docPrevPage");
+    const docNextPage = document.getElementById("docNextPage");
+    const docJumpInput = document.getElementById("docJumpInput");
+    const docTotalLabel = document.getElementById("docTotalLabel");
+    const docPreviewInfo = document.getElementById("docPreviewInfo");
+    const docPreviewMarginInfo = document.getElementById("docPreviewMarginInfo");
+
+    setupMarginControls("docMarginEnabled", "docMarginPanel", "docMarginSize", "docMarginVal", "doc-m-preset", () => scheduleDocPreview());
+
+    // ---- Built-in Pure JS ZIP Extractor (100% Offline, Uses Native DecompressionStream) ----
+    async function extractZipEntries(uint8) {
+      const view = new DataView(uint8.buffer, uint8.byteOffset, uint8.byteLength);
+      let eocdOff = -1;
+      const minOff = Math.max(0, uint8.length - 65557);
+      for (let i = uint8.length - 22; i >= minOff; i--) {
+        if (view.getUint32(i, true) === 0x06054b50) {
+          eocdOff = i;
+          break;
+        }
+      }
+      if (eocdOff === -1) throw new Error("Invalid Office/ZIP archive");
+
+      const totalEntries = view.getUint16(eocdOff + 10, true);
+      const cdOffset = view.getUint32(eocdOff + 16, true);
+      const decoder = new TextDecoder("utf-8");
+      const files = {};
+      let ptr = cdOffset;
+
+      for (let idx = 0; idx < totalEntries; idx++) {
+        if (ptr + 46 > uint8.length || view.getUint32(ptr, true) !== 0x02014b50) break;
+        const method = view.getUint16(ptr + 10, true);
+        const compSize = view.getUint32(ptr + 20, true);
+        const nameLen = view.getUint16(ptr + 28, true);
+        const extraLen = view.getUint16(ptr + 30, true);
+        const commentLen = view.getUint16(ptr + 32, true);
+        const localOff = view.getUint32(ptr + 42, true);
+        const name = decoder.decode(uint8.subarray(ptr + 46, ptr + 46 + nameLen));
+        ptr += 46 + nameLen + extraLen + commentLen;
+
+        if (name.endsWith("/")) continue;
+        if (localOff + 30 > uint8.length || view.getUint32(localOff, true) !== 0x04034b50) continue;
+        const lNameLen = view.getUint16(localOff + 26, true);
+        const lExtraLen = view.getUint16(localOff + 28, true);
+        const dataStart = localOff + 30 + lNameLen + lExtraLen;
+        const raw = uint8.subarray(dataStart, dataStart + compSize);
+
+        if (method === 0) {
+          files[name] = raw;
+        } else if (method === 8) {
+          if (typeof DecompressionStream === "undefined") {
+            throw new Error("Browser does not support offline ZIP decompression");
+          }
+          const ds = new DecompressionStream("deflate-raw");
+          const inflatedBuf = await new Response(new Blob([raw]).stream().pipeThrough(ds)).arrayBuffer();
+          files[name] = new Uint8Array(inflatedBuf);
+        }
+      }
+      return files;
+    }
+
+    function zipEntryText(files, path) {
+      if (!files[path]) return "";
+      return new TextDecoder("utf-8").decode(files[path]);
+    }
+
+    // ---- Format Parsers (TXT/MD, CSV, DOCX, PPTX, XLSX) ----
+    function parsePlainTextOrMd(text, isMd) {
+      const blocks = [];
+      const lines = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
+      for (const rawLine of lines) {
+        const line = rawLine.trimEnd();
+        if (isMd && /^#{1,3}\s+/.test(line)) {
+          const level = line.match(/^(#+)/)[1].length;
+          blocks.push({ type: "heading", level, text: line.replace(/^#+\s+/, "").trim() });
+        } else if (line.trim() === "") {
+          blocks.push({ type: "spacer" });
+        } else {
+          blocks.push({ type: "para", text: line, bold: false });
+        }
+      }
+      if (!blocks.length) blocks.push({ type: "para", text: "(Empty document)", bold: false });
+      return blocks;
+    }
+
+    function parseCsvToRows(text) {
+      const rows = [];
+      let row = [];
+      let cell = "";
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { cell += '"'; i++; }
+          else if (ch === '"') { inQuotes = false; }
+          else { cell += ch; }
+        } else {
+          if (ch === '"') { inQuotes = true; }
+          else if (ch === ",") { row.push(cell); cell = ""; }
+          else if (ch === "\r" && next === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; i++; }
+          else if (ch === "\n" || ch === "\r") { row.push(cell); rows.push(row); row = []; cell = ""; }
+          else { cell += ch; }
+        }
+      }
+      if (cell.length > 0 || row.length > 0) {
+        row.push(cell);
+        rows.push(row);
+      }
+      return rows.filter((r) => r.some((c) => c.trim() !== ""));
+    }
+
+    function parseDocxXml(xmlStr) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(xmlStr, "application/xml");
+      const body = doc.getElementsByTagNameNS("*", "body")[0] || doc.documentElement;
+      const blocks = [];
+
+      function getTextInNode(node) {
+        const tNodes = node.getElementsByTagNameNS("*", "t");
+        let out = "";
+        for (const t of tNodes) out += t.textContent || "";
+        return out;
+      }
+
+      for (const child of Array.from(body.childNodes)) {
+        if (child.nodeType !== 1) continue;
+        const local = child.localName;
+        if (local === "p") {
+          const txt = getTextInNode(child).trim();
+          if (!txt) {
+            blocks.push({ type: "spacer" });
+            continue;
+          }
+          const pStyle = child.getElementsByTagNameNS("*", "pStyle")[0];
+          const styleVal = pStyle ? (pStyle.getAttribute("w:val") || pStyle.getAttribute("val") || "") : "";
+          const hasBold = child.getElementsByTagNameNS("*", "b").length > 0;
+          if (/heading|title/i.test(styleVal)) {
+            const lvlMatch = styleVal.match(/(\d)/);
+            blocks.push({ type: "heading", level: lvlMatch ? parseInt(lvlMatch[1], 10) : 1, text: txt });
+          } else {
+            blocks.push({ type: "para", text: txt, bold: hasBold && txt.length < 110 });
+          }
+        } else if (local === "tbl") {
+          const trNodes = Array.from(child.childNodes).filter((n) => n.nodeType === 1 && n.localName === "tr");
+          const rows = [];
+          for (const tr of trNodes) {
+            const tcNodes = Array.from(tr.childNodes).filter((n) => n.nodeType === 1 && n.localName === "tc");
+            rows.push(tcNodes.map((tc) => getTextInNode(tc).trim()));
+          }
+          if (rows.length) blocks.push({ type: "table", rows });
+        }
+      }
+      if (!blocks.length) blocks.push({ type: "para", text: "(No readable text found in DOCX)", bold: false });
+      return blocks;
+    }
+
+    function parsePptxFiles(zipFiles) {
+      const slideNames = Object.keys(zipFiles)
+        .filter((k) => /^ppt\/slides\/slide\d+\.xml$/i.test(k))
+        .sort((a, b) => {
+          const na = parseInt(a.match(/slide(\d+)\.xml/i)[1], 10);
+          const nb = parseInt(b.match(/slide(\d+)\.xml/i)[1], 10);
+          return na - nb;
+        });
+
+      const parser = new DOMParser();
+      const slides = [];
+      for (let i = 0; i < slideNames.length; i++) {
+        const xmlStr = zipEntryText(zipFiles, slideNames[i]);
+        const doc = parser.parseFromString(xmlStr, "application/xml");
+        const items = [];
+        const pNodes = doc.getElementsByTagNameNS("*", "p");
+        for (const p of pNodes) {
+          const tNodes = p.getElementsByTagNameNS("*", "t");
+          let line = "";
+          for (const t of tNodes) line += t.textContent || "";
+          line = line.trim();
+          if (line) items.push(line);
+        }
+        slides.push({
+          type: "slide",
+          slideNum: i + 1,
+          title: items.length ? items[0] : `Slide ${i + 1}`,
+          lines: items.length > 1 ? items.slice(1) : []
+        });
+      }
+      if (!slides.length) {
+        slides.push({ type: "slide", slideNum: 1, title: "Empty Presentation", lines: [] });
+      }
+      return slides;
+    }
+
+    function colLettersToIndex(letters) {
+      let col = 0;
+      for (let i = 0; i < letters.length; i++) {
+        col = col * 26 + (letters.charCodeAt(i) - 64);
+      }
+      return col - 1;
+    }
+
+    function parseXlsxFiles(zipFiles) {
+      const parser = new DOMParser();
+      // Shared strings
+      const sharedStrings = [];
+      const ssXml = zipEntryText(zipFiles, "xl/sharedStrings.xml");
+      if (ssXml) {
+        const ssDoc = parser.parseFromString(ssXml, "application/xml");
+        const siNodes = ssDoc.getElementsByTagNameNS("*", "si");
+        for (const si of siNodes) {
+          const tNodes = si.getElementsByTagNameNS("*", "t");
+          let txt = "";
+          for (const t of tNodes) txt += t.textContent || "";
+          sharedStrings.push(txt);
+        }
+      }
+
+      // Sheet names from workbook.xml
+      const sheetTitles = [];
+      const wbXml = zipEntryText(zipFiles, "xl/workbook.xml");
+      if (wbXml) {
+        const wbDoc = parser.parseFromString(wbXml, "application/xml");
+        const sheetNodes = wbDoc.getElementsByTagNameNS("*", "sheet");
+        for (const sh of sheetNodes) {
+          sheetTitles.push(sh.getAttribute("name") || "");
+        }
+      }
+
+      const sheetFiles = Object.keys(zipFiles)
+        .filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(k))
+        .sort((a, b) => {
+          const na = parseInt(a.match(/sheet(\d+)\.xml/i)[1], 10);
+          const nb = parseInt(b.match(/sheet(\d+)\.xml/i)[1], 10);
+          return na - nb;
+        });
+
+      const blocks = [];
+      for (let s = 0; s < sheetFiles.length; s++) {
+        const sXml = zipEntryText(zipFiles, sheetFiles[s]);
+        const sDoc = parser.parseFromString(sXml, "application/xml");
+        const rowNodes = sDoc.getElementsByTagNameNS("*", "row");
+        const rows = [];
+        let maxCols = 0;
+
+        for (const rNode of rowNodes) {
+          const cNodes = rNode.getElementsByTagNameNS("*", "c");
+          const rowArr = [];
+          for (const c of cNodes) {
+            const ref = c.getAttribute("r") || "";
+            const colMatch = ref.match(/^([A-Z]+)/i);
+            const colIdx = colMatch ? colLettersToIndex(colMatch[1].toUpperCase()) : rowArr.length;
+            const cType = c.getAttribute("t") || "";
+            let val = "";
+            if (cType === "s") {
+              const vNode = c.getElementsByTagNameNS("*", "v")[0];
+              const idx = vNode ? parseInt(vNode.textContent, 10) : -1;
+              val = (idx >= 0 && idx < sharedStrings.length) ? sharedStrings[idx] : "";
+            } else if (cType === "inlineStr") {
+              const tNodes = c.getElementsByTagNameNS("*", "t");
+              for (const t of tNodes) val += t.textContent || "";
+            } else {
+              const vNode = c.getElementsByTagNameNS("*", "v")[0];
+              val = vNode ? (vNode.textContent || "") : "";
+            }
+            while (rowArr.length <= colIdx) rowArr.push("");
+            rowArr[colIdx] = val;
+          }
+          if (rowArr.some((x) => String(x).trim() !== "")) {
+            maxCols = Math.max(maxCols, rowArr.length);
+            rows.push(rowArr);
+          }
+        }
+        const title = sheetTitles[s] || `Sheet ${s + 1}`;
+        blocks.push({ type: "heading", level: 1, text: title });
+        if (rows.length) {
+          const normRows = rows.map((r) => {
+            const copy = r.slice(0, Math.min(maxCols, 12));
+            while (copy.length < Math.min(maxCols, 12)) copy.push("");
+            return copy;
+          });
+          blocks.push({ type: "table", rows: normRows });
+        } else {
+          blocks.push({ type: "para", text: "(Empty sheet)", bold: false });
+        }
+        if (s < sheetFiles.length - 1) blocks.push({ type: "pagebreak" });
+      }
+      if (!blocks.length) blocks.push({ type: "para", text: "(No readable sheets found)", bold: false });
+      return blocks;
+    }
+
+    // ---- Pagination Engine for Non-PDF Documents ----
+    function getDocContentPageSize() {
+      const isLand = docState.orientation === "landscape";
+      return {
+        pageW: isLand ? 841.89 : 595.28,
+        pageH: isLand ? 595.28 : 841.89
+      };
+    }
+
+    function wrapTextLines(ctx, text, maxW) {
+      if (!text) return [""];
+      const words = text.split(/(\s+)/);
+      const lines = [];
+      let cur = "";
+      for (const part of words) {
+        const test = cur + part;
+        if (ctx.measureText(test).width <= maxW) {
+          cur = test;
+        } else {
+          if (cur.trim().length > 0) {
+            lines.push(cur.trimEnd());
+            cur = part.trimStart();
+          } else {
+            // Single very long word -> hard break by character
+            let chunk = "";
+            for (const ch of part) {
+              if (ctx.measureText(chunk + ch).width > maxW && chunk) {
+                lines.push(chunk);
+                chunk = ch;
+              } else {
+                chunk += ch;
+              }
+            }
+            cur = chunk;
+          }
+        }
+      }
+      if (cur.length > 0 || lines.length === 0) lines.push(cur.trimEnd());
+      return lines;
+    }
+
+    function paginateDocBlocks() {
+      if (docState.fileType === "pdf") return;
+      const { pageW, pageH } = getDocContentPageSize();
+      const padX = 44;
+      const padY = 44;
+      const contentW = pageW - padX * 2;
+      const maxY = pageH - padY;
+      const baseFs = docState.baseFontSize;
+
+      const mCanvas = document.createElement("canvas");
+      const mCtx = mCanvas.getContext("2d");
+
+      // PPTX slides: 1 slide = 1 page directly
+      if (docState.fileType === "pptx") {
+        docState.pages = docState.blocks.map((sl) => ({
+          kind: "slide",
+          pageW,
+          pageH,
+          slide: sl
+        }));
+        docState.totalPages = docState.pages.length;
+        return;
+      }
+
+      const pages = [];
+      let curDrawOps = [];
+      let y = padY;
+
+      function pushNewPage() {
+        pages.push({ kind: "flow", pageW, pageH, ops: curDrawOps });
+        curDrawOps = [];
+        y = padY;
+      }
+
+      for (const blk of docState.blocks) {
+        if (blk.type === "pagebreak") {
+          if (curDrawOps.length) pushNewPage();
+          continue;
+        }
+        if (blk.type === "spacer") {
+          y += Math.round(baseFs * 0.8);
+          if (y > maxY) pushNewPage();
+          continue;
+        }
+        if (blk.type === "heading") {
+          const fs = blk.level === 1 ? baseFs + 5 : (blk.level === 2 ? baseFs + 3 : baseFs + 1.5);
+          const lh = fs * 1.38;
+          mCtx.font = makeCanvasFont("Helvetica", true, false, fs, 1);
+          const lines = wrapTextLines(mCtx, blk.text, contentW);
+          if (y + lh + 6 > maxY && curDrawOps.length) pushNewPage();
+          y += 4;
+          for (const ln of lines) {
+            if (y + lh > maxY) pushNewPage();
+            curDrawOps.push({ op: "text", x: padX, y, text: ln, fs, bold: true, color: "#0f172a" });
+            y += lh;
+          }
+          y += 4;
+        } else if (blk.type === "para") {
+          const fs = baseFs;
+          const lh = fs * 1.45;
+          mCtx.font = makeCanvasFont("Helvetica", !!blk.bold, false, fs, 1);
+          const lines = wrapTextLines(mCtx, blk.text, contentW);
+          for (const ln of lines) {
+            if (y + lh > maxY) pushNewPage();
+            curDrawOps.push({ op: "text", x: padX, y, text: ln, fs, bold: !!blk.bold, color: "#1e293b" });
+            y += lh;
+          }
+          y += 3;
+        } else if (blk.type === "table") {
+          const rows = blk.rows;
+          const colCount = Math.max(1, Math.max(...rows.map((r) => r.length)));
+          const colW = contentW / colCount;
+          const cellFs = Math.max(8, Math.min(baseFs - 1, colCount > 7 ? 8.5 : 10.5));
+          const cellLh = cellFs * 1.32;
+          const cellPad = 4;
+
+          for (let rIdx = 0; rIdx < rows.length; rIdx++) {
+            const row = rows[rIdx];
+            const isHeader = rIdx === 0;
+            mCtx.font = makeCanvasFont("Helvetica", isHeader, false, cellFs, 1);
+            const wrappedCols = [];
+            let maxLines = 1;
+            for (let c = 0; c < colCount; c++) {
+              const txt = String(row[c] ?? "");
+              const wLines = wrapTextLines(mCtx, txt, Math.max(16, colW - cellPad * 2));
+              wrappedCols.push(wLines);
+              if (wLines.length > maxLines) maxLines = wLines.length;
+            }
+            const rowH = Math.min(maxY - padY, maxLines * cellLh + cellPad * 2);
+            if (y + rowH > maxY && curDrawOps.length) pushNewPage();
+
+            curDrawOps.push({
+              op: "tableRow",
+              x: padX,
+              y,
+              colW,
+              rowH,
+              colCount,
+              cellFs,
+              cellLh,
+              cellPad,
+              isHeader,
+              wrappedCols
+            });
+            y += rowH;
+          }
+          y += 8;
+        }
+      }
+
+      if (curDrawOps.length || pages.length === 0) {
+        pages.push({ kind: "flow", pageW, pageH, ops: curDrawOps });
+      }
+      docState.pages = pages;
+      docState.totalPages = pages.length;
+    }
+
+    function drawNonPdfDocPage(ctx, pageObj, scale, offsetX, offsetY) {
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      if (pageObj.kind === "slide") {
+        const { pageW, pageH, slide } = pageObj;
+        const padX = 48;
+        // Clean slide top accent bar
+        ctx.fillStyle = "#1e3a8a";
+        ctx.fillRect(0, 0, pageW, 12);
+
+        // Slide number tag
+        ctx.fillStyle = "#64748b";
+        ctx.font = makeCanvasFont("Helvetica", true, false, 10, 1);
+        ctx.textBaseline = "top";
+        ctx.textAlign = "right";
+        ctx.fillText(`Slide ${slide.slideNum}`, pageW - 28, 22);
+
+        // Title
+        const titleFs = docState.baseFontSize + 10;
+        ctx.fillStyle = "#0f172a";
+        ctx.font = makeCanvasFont("Helvetica", true, false, titleFs, 1);
+        ctx.textAlign = "left";
+        const titleLines = wrapTextLines(ctx, slide.title, pageW - padX * 2);
+        let y = 48;
+        for (const tl of titleLines) {
+          ctx.fillText(tl, padX, y);
+          y += titleFs * 1.3;
+        }
+
+        // Divider line
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(padX, y + 6);
+        ctx.lineTo(pageW - padX, y + 6);
+        ctx.stroke();
+        y += 22;
+
+        // Body lines
+        const bodyFs = docState.baseFontSize + 1;
+        const bodyLh = bodyFs * 1.5;
+        ctx.fillStyle = "#1e293b";
+        ctx.font = makeCanvasFont("Helvetica", false, false, bodyFs, 1);
+        for (const raw of slide.lines) {
+          const wrapped = wrapTextLines(ctx, "• " + raw, pageW - padX * 2);
+          for (const wl of wrapped) {
+            if (y + bodyLh > pageH - 36) break;
+            ctx.fillText(wl, padX, y);
+            y += bodyLh;
+          }
+          y += 5;
+        }
+      } else {
+        ctx.textBaseline = "top";
+        ctx.textAlign = "left";
+        for (const item of pageObj.ops) {
+          if (item.op === "text") {
+            ctx.fillStyle = item.color;
+            ctx.font = makeCanvasFont("Helvetica", item.bold, false, item.fs, 1);
+            ctx.fillText(item.text, item.x, item.y);
+          } else if (item.op === "tableRow") {
+            if (item.isHeader) {
+              ctx.fillStyle = "#e2e8f0";
+              ctx.fillRect(item.x, item.y, item.colW * item.colCount, item.rowH);
+            }
+            ctx.strokeStyle = "#94a3b8";
+            ctx.lineWidth = 0.7;
+            ctx.font = makeCanvasFont("Helvetica", item.isHeader, false, item.cellFs, 1);
+            for (let c = 0; c < item.colCount; c++) {
+              const cx = item.x + c * item.colW;
+              ctx.strokeRect(cx, item.y, item.colW, item.rowH);
+              ctx.fillStyle = "#0f172a";
+              const lines = item.wrappedCols[c] || [];
+              let ly = item.y + item.cellPad;
+              for (const ln of lines) {
+                if (ly + item.cellLh > item.y + item.rowH + 1) break;
+                ctx.fillText(ln, cx + item.cellPad, ly);
+                ly += item.cellLh;
+              }
+            }
+          }
+        }
+      }
+      ctx.restore();
+    }
+
+    // ---- Multi-Rule Page Numbers Helpers ----
+    function toRoman(num) {
+      if (num <= 0 || num > 3999) return String(num);
+      const map = [
+        [1000, "M"], [900, "CM"], [500, "D"], [400, "CD"],
+        [100, "C"], [90, "XC"], [50, "L"], [40, "XL"],
+        [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]
+      ];
+      let n = num, out = "";
+      for (const [val, sym] of map) {
+        while (n >= val) { out += sym; n -= val; }
+      }
+      return out;
+    }
+
+    function formatPageNumberLabel(format, numVal, totalPages) {
+      if (format === "page_num") return `Page ${numVal}`;
+      if (format === "num_slash") return `${numVal} / ${totalPages}`;
+      if (format === "page_of") return `Page ${numVal} of ${totalPages}`;
+      if (format === "roman_lower") return toRoman(numVal).toLowerCase();
+      if (format === "roman_upper") return toRoman(numVal);
+      return String(numVal);
+    }
+
+    function getPageNumberEntriesForPage(pageNum, totalPages) {
+      if (!docState.pnEnabled || !docState.pnRules.length || totalPages <= 0) return [];
+      const entries = [];
+      for (const rule of docState.pnRules) {
+        if (rule.opacity <= 0) continue;
+        const matched = Array.from(new Set(parsePageRangeOrdered(rule.rangeStr || "all", totalPages))).sort((a, b) => a - b);
+        const idx = matched.indexOf(pageNum);
+        if (idx === -1) continue;
+        const startNum = isNaN(parseInt(rule.startNum, 10)) ? 1 : parseInt(rule.startNum, 10);
+        const displayNum = startNum + idx;
+        const label = formatPageNumberLabel(rule.format, displayNum, totalPages);
+        entries.push({ rule, label });
+      }
+      return entries;
+    }
+
+    function drawPageNumbersOnCanvas(ctx, pageNum, totalPages, totalW, totalH, scale) {
+      const entries = getPageNumberEntriesForPage(pageNum, totalPages);
+      for (const { rule, label } of entries) {
+        ctx.save();
+        ctx.globalAlpha = rule.opacity / 100;
+        ctx.font = makeCanvasFont(rule.fontFamily, rule.bold, rule.italic, rule.fontSize, scale);
+        ctx.fillStyle = rule.color;
+        ctx.textBaseline = "alphabetic";
+
+        const [vPart, hPart] = rule.pos.split("-");
+        const capH = rule.fontSize * 0.68;
+        let xCanvas;
+        if (hPart === "left") {
+          ctx.textAlign = "left";
+          xCanvas = rule.edgePad * scale;
+        } else if (hPart === "right") {
+          ctx.textAlign = "right";
+          xCanvas = (totalW - rule.edgePad) * scale;
+        } else {
+          ctx.textAlign = "center";
+          xCanvas = (totalW / 2) * scale;
+        }
+
+        const yPdf = vPart === "top"
+          ? (totalH - rule.edgePad - capH)
+          : rule.edgePad;
+        const yCanvas = (totalH - yPdf) * scale;
+
+        ctx.fillText(label, xCanvas, yCanvas);
+        ctx.restore();
+      }
+    }
+
+    function addPnRule(overrides = {}) {
+      const rule = {
+        id: docState.nextPnId++,
+        rangeStr: "all",
+        startNum: 1,
+        pos: "bottom-center",
+        format: "num",
+        fontFamily: "Times",
+        bold: false,
+        italic: false,
+        fontSize: 11,
+        opacity: 100,
+        color: "#000000",
+        edgePad: 20,
+        ...overrides
+      };
+      docState.pnRules.push(rule);
+      docState.selectedPnId = rule.id;
+      renderPnRuleList();
+      updatePnInspector();
+      scheduleDocPreview();
+      return rule;
+    }
+
+    function getSelectedPnRule() {
+      return docState.pnRules.find((r) => r.id === docState.selectedPnId) || null;
+    }
+
+    function renderPnRuleList() {
+      docPnRuleList.innerHTML = "";
+      if (!docState.pnRules.length) {
+        docPnRuleList.innerHTML = `<div style="font-size:0.76rem; color:var(--muted); text-align:center; padding:8px;">No rules yet. Tap + Add Rule.</div>`;
+        return;
+      }
+      const posNames = {
+        "top-left": "Top Left", "top-center": "Top Center", "top-right": "Top Right",
+        "bottom-left": "Bot Left", "bottom-center": "Bot Center", "bottom-right": "Bot Right"
+      };
+      docState.pnRules.forEach((r, idx) => {
+        const row = document.createElement("div");
+        row.className = "layer-item" + (r.id === docState.selectedPnId ? " selected" : "");
+        row.innerHTML = `
+          <div class="layer-meta">
+            <div class="layer-text">Rule #${idx + 1} • ${posNames[r.pos] || r.pos}</div>
+            <div class="layer-sub">Start: ${r.startNum} • ${r.fontSize}pt • ${r.opacity}%</div>
+          </div>
+          <span class="scope-pill range">${escapeHtml((r.rangeStr || "all").slice(0, 14))}</span>
+        `;
+        row.onclick = () => {
+          docState.selectedPnId = r.id;
+          renderPnRuleList();
+          updatePnInspector();
+        };
+        docPnRuleList.appendChild(row);
+      });
+    }
+
+    function updatePnInspector() {
+      const r = getSelectedPnRule();
+      if (!r) {
+        docPnInspector.style.display = "none";
+        return;
+      }
+      docPnInspector.style.display = "block";
+      pnRangeInput.value = r.rangeStr;
+      pnStartInput.value = r.startNum;
+      pnFormatSelect.value = r.format;
+      pnFontFamily.value = r.fontFamily;
+      pnBoldBtn.classList.toggle("active", r.bold);
+      pnItalicBtn.classList.toggle("active", r.italic);
+      pnFontSize.value = r.fontSize;
+      pnFontSizeVal.textContent = `${r.fontSize} pt`;
+      pnOpacity.value = r.opacity;
+      pnOpacityVal.textContent = `${r.opacity}%`;
+      pnEdgePad.value = r.edgePad;
+      pnEdgePadVal.textContent = `${r.edgePad} pt`;
+      pnColorPicker.value = r.color;
+      pnColorHex.textContent = r.color.toUpperCase();
+      document.querySelectorAll("#pnColorRow .color-swatch").forEach((b) => {
+        b.classList.toggle("active", b.dataset.color.toLowerCase() === r.color.toLowerCase());
+      });
+      document.querySelectorAll("#pnPosGroup .pn-pos-btn").forEach((b) => {
+        b.classList.toggle("active", b.dataset.val === r.pos);
+      });
+    }
+
+    docPnEnabled.addEventListener("change", () => {
+      docState.pnEnabled = docPnEnabled.checked;
+      docPnPanel.style.display = docState.pnEnabled ? "block" : "none";
+      if (docState.pnEnabled && docState.pnRules.length === 0) {
+        addPnRule();
+      } else {
+        scheduleDocPreview();
+      }
+    });
+
+    document.getElementById("docPnAddRuleBtn").addEventListener("click", () => {
+      addPnRule({
+        rangeStr: docState.totalPages > 1 ? `${docState.currentPage}-end` : "all",
+        pos: docState.pnRules.length % 2 === 1 ? "top-right" : "bottom-center"
+      });
+      showToast("Page number rule added");
+    });
+
+    document.getElementById("docPnDelRuleBtn").addEventListener("click", () => {
+      if (docState.selectedPnId === null) return;
+      docState.pnRules = docState.pnRules.filter((r) => r.id !== docState.selectedPnId);
+      docState.selectedPnId = docState.pnRules.length ? docState.pnRules[docState.pnRules.length - 1].id : null;
+      renderPnRuleList();
+      updatePnInspector();
+      scheduleDocPreview();
+      showToast("Rule deleted");
+    });
+
+    pnRangeInput.addEventListener("input", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.rangeStr = pnRangeInput.value;
+      renderPnRuleList();
+      scheduleDocPreview();
+    });
+    pnStartInput.addEventListener("input", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      const v = parseInt(pnStartInput.value, 10);
+      r.startNum = isNaN(v) ? 1 : v;
+      renderPnRuleList();
+      scheduleDocPreview();
+    });
+    document.querySelectorAll("#pnPosGroup .pn-pos-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const r = getSelectedPnRule(); if (!r) return;
+        r.pos = btn.dataset.val;
+        updatePnInspector();
+        renderPnRuleList();
+        scheduleDocPreview();
+      });
+    });
+    pnFormatSelect.addEventListener("change", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.format = pnFormatSelect.value;
+      scheduleDocPreview();
+    });
+    pnFontFamily.addEventListener("change", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.fontFamily = pnFontFamily.value;
+      scheduleDocPreview();
+    });
+    pnBoldBtn.addEventListener("click", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.bold = !r.bold;
+      pnBoldBtn.classList.toggle("active", r.bold);
+      scheduleDocPreview();
+    });
+    pnItalicBtn.addEventListener("click", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.italic = !r.italic;
+      pnItalicBtn.classList.toggle("active", r.italic);
+      scheduleDocPreview();
+    });
+    pnFontSize.addEventListener("input", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.fontSize = parseFloat(pnFontSize.value);
+      pnFontSizeVal.textContent = `${r.fontSize} pt`;
+      renderPnRuleList();
+      scheduleDocPreview();
+    });
+    pnOpacity.addEventListener("input", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.opacity = parseInt(pnOpacity.value, 10);
+      pnOpacityVal.textContent = `${r.opacity}%`;
+      renderPnRuleList();
+      scheduleDocPreview();
+    });
+    pnEdgePad.addEventListener("input", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.edgePad = parseInt(pnEdgePad.value, 10);
+      pnEdgePadVal.textContent = `${r.edgePad} pt`;
+      scheduleDocPreview();
+    });
+    document.querySelectorAll("#pnColorRow .color-swatch").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const r = getSelectedPnRule(); if (!r) return;
+        r.color = btn.dataset.color;
+        updatePnInspector();
+        scheduleDocPreview();
+      });
+    });
+    pnColorPicker.addEventListener("input", () => {
+      const r = getSelectedPnRule(); if (!r) return;
+      r.color = pnColorPicker.value;
+      updatePnInspector();
+      scheduleDocPreview();
+    });
+
+    // ---- Layout Controls ----
+    document.querySelectorAll("#docOrientGroup button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#docOrientGroup button").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        docState.orientation = btn.dataset.val;
+        if (docState.fileType && docState.fileType !== "pdf") {
+          paginateDocBlocks();
+          docPageCountBadge.textContent = `${docState.totalPages} page${docState.totalPages !== 1 ? "s" : ""}`;
+          renderDocPreview();
+        }
+      });
+    });
+
+    docBaseFontSize.addEventListener("input", () => {
+      docState.baseFontSize = parseInt(docBaseFontSize.value, 10);
+      docBaseFontSizeVal.textContent = `${docState.baseFontSize} pt`;
+      if (docState.fileType && docState.fileType !== "pdf") {
+        paginateDocBlocks();
+        docPageCountBadge.textContent = `${docState.totalPages} page${docState.totalPages !== 1 ? "s" : ""}`;
+        scheduleDocPreview();
+      }
+    });
+
+    // ---- File Upload Handler ----
+    async function handleDocFile(file) {
+      if (!file) return;
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+      const allowed = ["pdf", "docx", "pptx", "xlsx", "csv", "txt", "md"];
+      if (!allowed.includes(ext)) {
+        return showToast("Supported: .pdf, .docx, .pptx, .xlsx, .csv, .txt, .md");
+      }
+
+      try {
+        docState.fileName = file.name;
+        docState.fileType = ext;
+        docState.pdfBytes = null;
+        docState.pdfJsDoc = null;
+        docState.blocks = [];
+        docState.pages = [];
+        docState.currentPage = 1;
+
+        const isOffice = ["docx", "pptx", "xlsx"].includes(ext);
+        docOfficeNote.classList.toggle("show", isOffice);
+        docLayoutOptions.style.display = ext === "pdf" ? "none" : "block";
+
+        if (ext === "pdf") {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          docState.pdfBytes = bytes;
+          docState.pdfJsDoc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+          docState.totalPages = docState.pdfJsDoc.numPages;
+        } else if (ext === "txt" || ext === "md") {
+          const text = await file.text();
+          docState.blocks = parsePlainTextOrMd(text, ext === "md");
+          paginateDocBlocks();
+        } else if (ext === "csv") {
+          const text = await file.text();
+          const rows = parseCsvToRows(text);
+          docState.blocks = rows.length ? [{ type: "table", rows }] : [{ type: "para", text: "(Empty CSV)", bold: false }];
+          // Auto-switch to Landscape for wide CSVs
+          if (rows.length && rows[0].length >= 6) {
+            docState.orientation = "landscape";
+            document.querySelectorAll("#docOrientGroup button").forEach((b) => b.classList.toggle("active", b.dataset.val === "landscape"));
+          }
+          paginateDocBlocks();
+        } else {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const zipFiles = await extractZipEntries(bytes);
+          if (ext === "docx") {
+            const docXml = zipEntryText(zipFiles, "word/document.xml");
+            if (!docXml) throw new Error("word/document.xml not found");
+            docState.blocks = parseDocxXml(docXml);
+          } else if (ext === "pptx") {
+            docState.orientation = "landscape";
+            document.querySelectorAll("#docOrientGroup button").forEach((b) => b.classList.toggle("active", b.dataset.val === "landscape"));
+            docState.blocks = parsePptxFiles(zipFiles);
+          } else if (ext === "xlsx") {
+            docState.orientation = "landscape";
+            document.querySelectorAll("#docOrientGroup button").forEach((b) => b.classList.toggle("active", b.dataset.val === "landscape"));
+            docState.blocks = parseXlsxFiles(zipFiles);
+          }
+          paginateDocBlocks();
+        }
+
+        docFileName.textContent = file.name;
+        docPageCountBadge.textContent = `${docState.totalPages} page${docState.totalPages !== 1 ? "s" : ""}`;
+        docFileInfo.classList.add("show");
+        docClearBtn.style.display = "inline-block";
+        docDownloadBtn.disabled = docState.totalPages === 0;
+        await renderDocPreview();
+        showToast("File loaded for conversion!");
+      } catch (err) {
+        console.error(err);
+        showToast("Could not read file: " + (err && err.message ? err.message : "Unsupported format"));
+      }
+    }
+
+    docFileInput.addEventListener("change", (e) => {
+      if (e.target.files[0]) handleDocFile(e.target.files[0]);
+      docFileInput.value = "";
+    });
+    docDropZone.addEventListener("dragover", (e) => { e.preventDefault(); docDropZone.classList.add("dragover"); });
+    docDropZone.addEventListener("dragleave", () => docDropZone.classList.remove("dragover"));
+    docDropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      docDropZone.classList.remove("dragover");
+      if (e.dataTransfer.files[0]) handleDocFile(e.dataTransfer.files[0]);
+    });
+
+    docClearBtn.addEventListener("click", () => {
+      docState.fileType = "";
+      docState.fileName = "";
+      docState.pdfBytes = null;
+      docState.pdfJsDoc = null;
+      docState.blocks = [];
+      docState.pages = [];
+      docState.totalPages = 0;
+      docState.currentPage = 1;
+      docFileInfo.classList.remove("show");
+      docClearBtn.style.display = "none";
+      docOfficeNote.classList.remove("show");
+      docDownloadBtn.disabled = true;
+      renderDocPreview();
+    });
+
+    // ---- Live Preview Renderer ----
+    function scheduleDocPreview() {
+      clearTimeout(docState.previewTimer);
+      docState.previewTimer = setTimeout(() => renderDocPreview(), 100);
+    }
+
+    async function renderDocPreview() {
+      const total = docState.totalPages;
+      if (total === 0) {
+        docEmptyPreview.style.display = "block";
+        docPreviewCanvas.style.display = "none";
+        docPrevPage.disabled = true;
+        docNextPage.disabled = true;
+        docJumpInput.disabled = true;
+        docJumpInput.value = "";
+        docTotalLabel.textContent = "/ —";
+        docPreviewInfo.textContent = "Page: —";
+        docPreviewMarginInfo.textContent = "White margin: Off";
+        return;
+      }
+
+      docState.currentPage = Math.max(1, Math.min(total, docState.currentPage));
+      docEmptyPreview.style.display = "none";
+      docPreviewCanvas.style.display = "block";
+      docPrevPage.disabled = docState.currentPage <= 1;
+      docNextPage.disabled = docState.currentPage >= total;
+      docJumpInput.disabled = false;
+      docJumpInput.max = total;
+      docJumpInput.value = docState.currentPage;
+      docTotalLabel.textContent = `/ ${total}`;
+
+      const marginPt = docMarginEnabled.checked ? parseInt(docMarginSize.value, 10) : 0;
+      const gen = ++docState.previewGen;
+
+      if (docState.activeRenderTask) {
+        try { docState.activeRenderTask.cancel(); } catch {}
+        docState.activeRenderTask = null;
+      }
+
+      const wrap = document.getElementById("docCanvasWrap");
+      const maxW = Math.min(Math.max(220, wrap.clientWidth - 22), Math.max(220, document.documentElement.clientWidth - 76));
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+
+      if (docState.fileType === "pdf" && docState.pdfJsDoc) {
+        try {
+          const page = await docState.pdfJsDoc.getPage(docState.currentPage);
+          if (gen !== docState.previewGen) { try { page.cleanup(); } catch {} return; }
+          const baseVp = page.getViewport({ scale: 1.0 });
+          const totalW = baseVp.width + 2 * marginPt;
+          const totalH = baseVp.height + 2 * marginPt;
+          const scale = Math.min(1.4, maxW / totalW);
+          const cssW = Math.floor(totalW * scale);
+          const cssH = Math.floor(totalH * scale);
+
+          docPreviewCanvas.width = Math.max(1, Math.floor(cssW * dpr));
+          docPreviewCanvas.height = Math.max(1, Math.floor(cssH * dpr));
+          docPreviewCanvas.style.width = `${cssW}px`;
+          docPreviewCanvas.style.height = `${cssH}px`;
+
+          const ctx = docPreviewCanvas.getContext("2d");
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, cssW, cssH);
+
+          const vp = page.getViewport({ scale });
+          ctx.save();
+          ctx.translate(marginPt * scale, marginPt * scale);
+          const rTask = page.render({ canvasContext: ctx, viewport: vp });
+          docState.activeRenderTask = rTask;
+          try {
+            await rTask.promise;
+          } catch (err) {
+            if (err && err.name === "RenderingCancelledException") return;
+            throw err;
+          } finally {
+            if (docState.activeRenderTask === rTask) docState.activeRenderTask = null;
+          }
+          ctx.restore();
+          try { page.cleanup(); } catch {}
+          if (gen !== docState.previewGen) return;
+
+          drawPageNumbersOnCanvas(ctx, docState.currentPage, total, totalW, totalH, scale);
+          docPreviewInfo.textContent = `Page ${docState.currentPage}: ${Math.round(totalW)} × ${Math.round(totalH)} pt`;
+          docPreviewMarginInfo.textContent = marginPt > 0 ? `White margin: ${marginPt} pt (all sides)` : "White margin: Off";
+        } catch (err) {
+          console.error(err);
+        }
+      } else {
+        const pageObj = docState.pages[docState.currentPage - 1];
+        if (!pageObj) return;
+        const totalW = pageObj.pageW + 2 * marginPt;
+        const totalH = pageObj.pageH + 2 * marginPt;
+        const scale = Math.min(1.3, maxW / totalW);
+        const cssW = Math.floor(totalW * scale);
+        const cssH = Math.floor(totalH * scale);
+
+        docPreviewCanvas.width = Math.max(1, Math.floor(cssW * dpr));
+        docPreviewCanvas.height = Math.max(1, Math.floor(cssH * dpr));
+        docPreviewCanvas.style.width = `${cssW}px`;
+        docPreviewCanvas.style.height = `${cssH}px`;
+
+        const ctx = docPreviewCanvas.getContext("2d");
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, cssW, cssH);
+
+        drawNonPdfDocPage(ctx, pageObj, scale, marginPt * scale, marginPt * scale);
+        drawPageNumbersOnCanvas(ctx, docState.currentPage, total, totalW, totalH, scale);
+
+        docPreviewInfo.textContent = `Page ${docState.currentPage}: ${Math.round(totalW)} × ${Math.round(totalH)} pt (${docState.fileType.toUpperCase()})`;
+        docPreviewMarginInfo.textContent = marginPt > 0 ? `White margin: ${marginPt} pt (all sides)` : "White margin: Off";
+      }
+    }
+
+    docPrevPage.addEventListener("click", () => {
+      if (docState.currentPage > 1) { docState.currentPage--; renderDocPreview(); }
+    });
+    docNextPage.addEventListener("click", () => {
+      if (docState.currentPage < docState.totalPages) { docState.currentPage++; renderDocPreview(); }
+    });
+    function jumpDocPage(val) {
+      if (!docState.totalPages) return;
+      const p = parseInt(val, 10);
+      if (isNaN(p)) { docJumpInput.value = docState.currentPage; return; }
+      docState.currentPage = Math.max(1, Math.min(docState.totalPages, p));
+      renderDocPreview();
+    }
+    docJumpInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); jumpDocPage(docJumpInput.value); docJumpInput.blur(); }
+    });
+    docJumpInput.addEventListener("change", () => jumpDocPage(docJumpInput.value));
+    docJumpInput.addEventListener("blur", () => jumpDocPage(docJumpInput.value));
+
+    // ---- Export Converted PDF with Optional White Margin & Multi-Range Page Numbers ----
+    docDownloadBtn.addEventListener("click", async () => {
+      if (!docState.totalPages || state.isProcessing) return;
+      const origLabel = docDownloadBtn.innerHTML;
+      state.isProcessing = true;
+      docDownloadBtn.disabled = true;
+      await acquireWakeLock();
+
+      try {
+        const outDoc = await PDFLib.PDFDocument.create();
+        const fontCache = {};
+        const pngCache = {};
+        async function getDocFont(family, bold, italic) {
+          const key = getStandardFontKey(family, bold, italic);
+          if (!fontCache[key]) fontCache[key] = await outDoc.embedFont(key);
+          return fontCache[key];
+        }
+
+        const marginPt = docMarginEnabled.checked ? parseInt(docMarginSize.value, 10) : 0;
+        const total = docState.totalPages;
+        let srcPdfDoc = null;
+        if (docState.fileType === "pdf") {
+          srcPdfDoc = await PDFLib.PDFDocument.load(docState.pdfBytes);
+        }
+
+        let lastYield = performance.now();
+        for (let i = 0; i < total; i++) {
+          const pageNum = i + 1;
+          const now = performance.now();
+          if (i === 0 || i === total - 1 || now - lastYield >= 60) {
+            docDownloadBtn.textContent = `Converting page ${pageNum} / ${total}...`;
+            if (!document.hidden) await new Promise((r) => setTimeout(r, 0));
+            lastYield = performance.now();
+          }
+
+          let pdfPage;
+          if (docState.fileType === "pdf") {
+            await appendPageWithOptionalMargin(outDoc, srcPdfDoc, i, 0, marginPt);
+            pdfPage = outDoc.getPage(outDoc.getPageCount() - 1);
+          } else {
+            const pageObj = docState.pages[i];
+            const totalW = pageObj.pageW + 2 * marginPt;
+            const totalH = pageObj.pageH + 2 * marginPt;
+            const dpiScale = 2.0;
+            const off = document.createElement("canvas");
+            off.width = Math.round(pageObj.pageW * dpiScale);
+            off.height = Math.round(pageObj.pageH * dpiScale);
+            const oCtx = off.getContext("2d");
+            oCtx.fillStyle = "#ffffff";
+            oCtx.fillRect(0, 0, off.width, off.height);
+            drawNonPdfDocPage(oCtx, pageObj, dpiScale, 0, 0);
+
+            const blob = await new Promise((res) => off.toBlob(res, "image/jpeg", 0.92));
+            off.width = 0; off.height = 0;
+            const jpgBytes = new Uint8Array(await blob.arrayBuffer());
+            const pdfImg = await outDoc.embedJpg(jpgBytes);
+
+            pdfPage = outDoc.addPage([totalW, totalH]);
+            pdfPage.drawImage(pdfImg, {
+              x: marginPt,
+              y: marginPt,
+              width: pageObj.pageW,
+              height: pageObj.pageH
+            });
+          }
+
+          // Draw Multi-Range Page Numbers on this page (if enabled)
+          const pnEntries = getPageNumberEntriesForPage(pageNum, total);
+          if (pnEntries.length) {
+            const { width, height } = pdfPage.getSize();
+            for (const { rule, label } of pnEntries) {
+              const fnt = await getDocFont(rule.fontFamily, rule.bold, rule.italic);
+              const [vPart, hPart] = rule.pos.split("-");
+              const capH = rule.fontSize * 0.68;
+              const y = vPart === "top" ? (height - rule.edgePad - capH) : rule.edgePad;
+
+              if (canEncodeWithStandardFont(fnt, label)) {
+                const tw = fnt.widthOfTextAtSize(label, rule.fontSize);
+                let x;
+                if (hPart === "left") x = rule.edgePad;
+                else if (hPart === "right") x = width - rule.edgePad - tw;
+                else x = (width - tw) / 2;
+
+                pdfPage.drawText(label, {
+                  x,
+                  y,
+                  size: rule.fontSize,
+                  font: fnt,
+                  color: hexToRgb(rule.color),
+                  opacity: rule.opacity / 100
+                });
+              } else {
+                const rendered = await renderTextToPng(
+                  outDoc, label, rule.fontFamily, rule.bold, rule.italic, rule.fontSize, rule.color, pngCache
+                );
+                let imgX;
+                if (hPart === "left") imgX = rule.edgePad - rendered.padX;
+                else if (hPart === "right") imgX = width - rule.edgePad - rendered.textW - rendered.padX;
+                else imgX = width / 2 - (rendered.padX + rendered.textW / 2);
+
+                pdfPage.drawImage(rendered.pngImage, {
+                  x: imgX,
+                  y: y - rendered.baselineFromBottom,
+                  width: rendered.logicalW,
+                  height: rendered.logicalH,
+                  opacity: rule.opacity / 100
+                });
+              }
+            }
+          }
+        }
+
+        const outBytes = await outDoc.save();
+        const baseName = docState.fileName.replace(/\.[^.]+$/, "");
+        downloadPdfBytes(outBytes, `${baseName} (Converted).pdf`);
+        showToast("PDF converted & downloaded!");
+      } catch (err) {
+        console.error(err);
+        showToast("Conversion failed: " + (err && err.message ? err.message : "Unknown"));
+      } finally {
+        state.isProcessing = false;
+        await releaseWakeLock();
+        docDownloadBtn.disabled = false;
+        docDownloadBtn.innerHTML = origLabel;
+      }
+    });
 
   </script>
 
